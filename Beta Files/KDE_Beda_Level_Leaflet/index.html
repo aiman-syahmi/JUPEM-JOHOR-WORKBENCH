@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KDE Beda Level Cadastre — Leaflet EQC &amp; CPDG Johor</title>
+  <!-- Leaflet 1.9.4 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="global-toast" id="globalToast"></div>
+
+<div class="app-container">
+  <div class="controls" id="controlsSidebar">
+    <div class="brand-header">
+      <span class="brand-title">KDE BEDA LEVEL</span>
+      <span class="brand-badge">LEAFLET · EQC</span>
+    </div>
+
+    <!-- Sequential 4-Step EQC Workflow Bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tabStep1Btn" onclick="switchTab('step1')">1. Upload</button>
+      <button class="tab-btn" id="tabStep2Btn" onclick="switchTab('step2')">2. Misclosure</button>
+      <button class="tab-btn" id="tabStep3Btn" onclick="switchTab('step3')">3. PO &amp; New</button>
+      <button class="tab-btn" id="tabStep4Btn" onclick="switchTab('step4')">4. Lot &amp; Disp</button>
+    </div>
+
+    <!-- ===================================================================
+         STEP 1: UPLOAD SURVEY DATA & DATUM SETUP
+         =================================================================== -->
+    <div id="tab-step1" class="tab-content">
+      <div class="step-header-banner">
+        <span class="step-pill">STEP 1 OF 4</span>
+        <span>Upload Survey Data &amp; Fix Datum</span>
+      </div>
+
+      <div class="section-title">1A. Upload Fieldbook / Star*Net File</div>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-zone-title">📁 Choose or Drag &amp; Drop File(s)</div>
+        <div class="drop-zone-desc">Supports 16ASCII (.FBK), Star*Net (.DAT), KDE (.TXT), or CSV</div>
+        <input type="file" id="fileInput" accept=".fbk,.dat,.txt,.csv" multiple style="display: none;" onchange="handleFileSelect(event)">
+      </div>
+
+      <div class="card-panel" id="fbkFilterPanel" style="padding: 10px 12px; margin-bottom: 12px;">
+        <label style="margin-bottom: 5px; color: #00f2ff;">Survey Component Extraction Mode</label>
+        <select id="fbkImportMode">
+          <option value="eqc_full" selected>Both Components (Traverse + Lot Tanda Sempadan)</option>
+          <option value="eqc_lot_only">Component B Only — Lot Boundary (Tanda Sempadan)</option>
+          <option value="eqc_traverse">Component A Only — Traverse Loop (Terabas)</option>
+          <option value="eqc_all">All Raw Observations (Excl. Baseline 22)</option>
+        </select>
+        <div style="font-size: 10px; color: #8a8d9b; margin-top: 5px; line-height: 1.4;">
+          Separates <b>Traverse (Terabas)</b> from <b>Lot Boundary (Penanaman Tanda Sempadan: BKL/BKB)</b> and auto-detects fixed datum (<code>! !</code>) vs. existing marks (<code>0.03</code>).
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 10px;">
+        <label>Or Copy &amp; Paste Raw Data Below:</label>
+        <textarea id="importPasteArea" style="min-height: 85px;" placeholder="Paste .FBK, Star*Net .DAT, or KDE .TXT content here..."></textarea>
+      </div>
+
+      <label class="toggle-item" style="margin-bottom: 8px; font-size: 12px;">
+        <span>Clear previous job before importing</span>
+        <input type="checkbox" id="clearBeforeImportToggle" checked>
+      </label>
+
+      <div class="inline-inputs" style="margin-bottom: 16px;">
+        <button type="button" class="primary-btn" onclick="parseAndImportData()" style="margin-top: 0;">⚡ Process Data</button>
+        <button type="button" class="primary-btn btn-danger" onclick="clearAllJobData()" style="margin-top: 0; width: 42%;">🗑️ Reset</button>
+      </div>
+
+      <div class="section-title">
+        <span>1B. Cadastral CRS &amp; Datum Fix</span>
+        <button type="button" id="pickDatumBtn" class="icon-btn" onclick="togglePickMode('datum')" title="Pick Station on Map to Set as Fix">🎯 PICK FIX</button>
+      </div>
+
+      <div class="card-panel">
+        <label>Malaysian State Cadastral CRS</label>
+        <select id="crsSelect" onchange="onCrsChange()" style="margin-bottom: 10px;">
+          <option value="johor_gdm2000" selected>Johor Cassini (GDM2000)</option>
+          <option value="johor_kertau">Johor Cassini (Kertau 1948)</option>
+          <option value="selangor_gdm2000">Selangor &amp; KL Cassini (GDM2000)</option>
+          <option value="selangor_kertau">Selangor &amp; KL Cassini (Kertau 1948)</option>
+          <option value="perak_gdm2000">Perak Cassini (GDM2000)</option>
+          <option value="perak_kertau">Perak Cassini (Kertau 1948)</option>
+          <option value="kedah_gdm2000">Kedah &amp; Perlis Cassini (GDM2000)</option>
+          <option value="kedah_kertau">Kedah &amp; Perlis Cassini (Kertau 1948)</option>
+          <option value="penang_gdm2000">Penang Cassini (GDM2000)</option>
+          <option value="penang_kertau">Penang Cassini (Kertau 1948)</option>
+          <option value="n9_gdm2000">NS &amp; Melaka Cassini (GDM2000)</option>
+          <option value="n9_kertau">NS &amp; Melaka Cassini (Kertau 1948)</option>
+          <option value="pahang_gdm2000">Pahang Cassini (GDM2000)</option>
+          <option value="pahang_kertau">Pahang Cassini (Kertau 1948)</option>
+          <option value="kelantan_gdm2000">Kelantan Cassini (GDM2000)</option>
+          <option value="kelantan_kertau">Kelantan Cassini (Kertau 1948)</option>
+          <option value="terengganu_gdm2000">Terengganu Cassini (GDM2000)</option>
+          <option value="terengganu_kertau">Terengganu Cassini (Kertau 1948)</option>
+          <option value="custom">Custom WGS84 Lat/Long Fix</option>
+        </select>
+
+        <label>Fix Station ID</label>
+        <input type="text" id="initialStn" placeholder="e.g. 1 or 7" style="margin-bottom: 8px;">
+
+        <div class="inline-inputs" style="margin-bottom: 8px;">
+          <div>
+            <label>Easting (X)</label>
+            <input type="number" step="0.001" id="datumE" placeholder="0.000">
+          </div>
+          <div>
+            <label>Northing (Y)</label>
+            <input type="number" step="0.001" id="datumN" placeholder="0.000">
+          </div>
+        </div>
+
+        <div id="customGpsBlock" style="display: none;">
+          <div class="inline-inputs" style="margin-bottom: 8px;">
+            <div>
+              <label>GPS Lat (°N)</label>
+              <input type="number" step="0.000001" id="datumLat" value="3.139003">
+            </div>
+            <div>
+              <label>GPS Long (°E)</label>
+              <input type="number" step="0.000001" id="datumLng" value="101.686855">
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="primary-btn btn-datum" onclick="addOrUpdateFixPoint()">🔺 Set / Shift Datum Fix Point</button>
+      </div>
+
+      <button type="button" class="primary-btn btn-next-step" onclick="switchTab('step2')">Next: Step 2 — Check Misclosure ➔</button>
+    </div>
+
+    <!-- ===================================================================
+         STEP 2: CHECK LINEAR & ANGULAR MISCLOSURE (BOWDITCH)
+         =================================================================== -->
+    <div id="tab-step2" class="tab-content" style="display: none;">
+      <div class="step-header-banner">
+        <span class="step-pill">STEP 2 OF 4</span>
+        <span>Linear &amp; Angular Misclosure (Bowditch)</span>
+      </div>
+
+      <div class="sub-tab-bar" style="flex-wrap: wrap;">
+        <button type="button" class="sub-tab-btn active" id="subTabStep2BowditchBtn" onclick="switchStep2SubTab('bowditch')">📐 Bowditch</button>
+        <button type="button" class="sub-tab-btn" id="subTabStep2LogsBtn" onclick="switchStep2SubTab('logs')">📋 Logs &amp; Edit</button>
+        <button type="button" class="sub-tab-btn" id="subTabStep2ToolsBtn" onclick="switchStep2SubTab('tools')">🧮 Cogo Tools</button>
+      </div>
+
+      <!-- Subview 2A: Angular & Linear Misclosure -->
+      <div id="step2-subview-bowditch">
+        <div class="section-title">
+          <span>Angular Misclosure Check</span>
+          <button type="button" class="icon-btn" onclick="computeCurrentTraverseClosure()">⚡ Refresh</button>
+        </div>
+        <div class="card-panel" style="margin-bottom: 12px;">
+          <div id="angularClosureReport" style="font-size: 12px; line-height: 1.6; color: #d0d2e0;">
+            Upload survey data in Step 1 to evaluate closing bearing &amp; angular misclosure.
+          </div>
+        </div>
+
+        <div class="section-title">
+          <span>Linear Misclose &amp; Bowditch</span>
+        </div>
+        <div class="card-panel">
+          <div id="traverseClosureReport" style="font-size: 12px; line-height: 1.6; color: #d0d2e0;">
+            Click <b>"Refresh"</b> to evaluate closed-loop closure and precision ratio.
+          </div>
+          <button type="button" class="primary-btn btn-datum" id="applyBowditchBtn" onclick="applyBowditchAdjustment()" style="margin-top: 10px; display: none;">⚖️ Apply Bowditch Adjustment</button>
+        </div>
+      </div>
+
+      <!-- Subview 2B: Line Log, Station Log & Manual Line Entry -->
+      <div id="step2-subview-logs" style="display: none;">
+        <div class="sub-tab-bar">
+          <button type="button" class="sub-tab-btn active" id="subTabLinesBtn" onclick="switchDataSubTab('lines')">
+            <span>📏 Lines</span>
+            <span class="count-pill" id="lineCountBadge">0</span>
+          </button>
+          <button type="button" class="sub-tab-btn" id="subTabStnsBtn" onclick="switchDataSubTab('stns')">
+            <span>📍 Stations</span>
+            <span class="count-pill" id="stnCountBadge">0</span>
+          </button>
+          <button type="button" class="sub-tab-btn" id="subTabAddManualBtn" onclick="switchDataSubTab('manual')">
+            <span>➕ Add Line</span>
+          </button>
+        </div>
+
+        <!-- Line Log -->
+        <div id="data-subview-lines">
+          <div class="inline-inputs" style="margin-bottom: 8px;">
+            <select id="filterLayerType" onchange="updateTable()">
+              <option value="">All Components</option>
+              <option value="lot">Lot Boundary (Tanda Sempadan)</option>
+              <option value="traverse">Traverse (Terabas)</option>
+              <option value="tie">Connection / Radiation Tie</option>
+            </select>
+            <select id="filterFromStn" onchange="updateTable()">
+              <option value="">All From</option>
+            </select>
+            <select id="filterToStn" onchange="updateTable()">
+              <option value="">All To</option>
+            </select>
+          </div>
+          <div class="table-wrapper" style="max-height: 360px;">
+            <table id="traverseTable">
+              <thead>
+                <tr>
+                  <th>From</th>
+                  <th>To</th>
+                  <th>Bearing</th>
+                  <th>Dist(m)</th>
+                  <th>Layer</th>
+                  <th>Act</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Station Log -->
+        <div id="data-subview-stns" style="display: none;">
+          <input type="text" id="stnSearchFilter" placeholder="🔍 Filter Station ID or Mark (Pkt/BKL/BKB)..." oninput="updateStnTable()" style="margin-bottom: 8px;">
+          <div class="table-wrapper" style="max-height: 360px;">
+            <table id="stnTable">
+              <thead>
+                <tr>
+                  <th>STN</th>
+                  <th>Mark</th>
+                  <th>Easting</th>
+                  <th>Northing</th>
+                  <th>Act</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Manual Line Entry -->
+        <div id="data-subview-manual" style="display: none;">
+          <div class="card-panel">
+            <label>Survey Component Layer</label>
+            <select id="manualLayerSelect" style="margin-bottom: 8px;">
+              <option value="lot" selected>Lot Boundary (Penanaman Tanda Sempadan)</option>
+              <option value="traverse">Traverse Line (Garisan Terabas)</option>
+              <option value="tie">Connection / Radiation Tie</option>
+            </select>
+            <div class="inline-inputs" style="margin-bottom: 8px;">
+              <div style="flex: 1;">
+                <label>
+                  <span>From STN</span>
+                  <button type="button" id="pickFromBtn" class="icon-btn" onclick="togglePickMode('from')">🎯</button>
+                </label>
+                <input type="text" id="fromStn" placeholder="From">
+              </div>
+              <div style="flex: 1;">
+                <label>
+                  <span>To STN</span>
+                  <button type="button" id="pickToBtn" class="icon-btn" onclick="togglePickMode('to')">🎯</button>
+                </label>
+                <input type="text" id="toStn" placeholder="To">
+              </div>
+            </div>
+            <label>
+              <span>Bearing (DDD - MM - SS)</span>
+              <button type="button" class="icon-btn" onclick="reverseBearing()">↻ REV</button>
+            </label>
+            <div class="inline-inputs" style="margin-bottom: 8px;">
+              <input type="number" id="deg" placeholder="DDD" min="0" max="359">
+              <input type="number" id="min" placeholder="MM" min="0" max="59">
+              <input type="number" id="sec" placeholder="SS" min="0" max="59">
+            </div>
+            <label>Distance &amp; Unit</label>
+            <div class="inline-inputs">
+              <input type="number" step="0.001" id="dist" placeholder="0.000" oninput="updateUnitPreview()">
+              <select id="unitSelect" style="width: 105px;" onchange="updateUnitPreview()">
+                <option value="m">Meter (m)</option>
+                <option value="lk">Link (lk)</option>
+              </select>
+            </div>
+            <div class="unit-hint" id="unitHint"></div>
+            <button type="button" class="primary-btn" onclick="addLeg()" style="margin-top: 8px;">Add Line</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subview 2C: Auxiliary COGO Calculators -->
+      <div id="step2-subview-tools" style="display: none;">
+        <div class="sub-tab-bar" style="flex-wrap: wrap;">
+          <button type="button" class="sub-tab-btn active" id="subTabCalcInverseBtn" onclick="switchCalcTool('inverse')">🔄 Inverse</button>
+          <button type="button" class="sub-tab-btn" id="subTabCalcMissingBtn" onclick="switchCalcTool('missing')">❓ Missing</button>
+          <button type="button" class="sub-tab-btn" id="subTabCalcSecantBtn" onclick="switchCalcTool('secant')">🛣️ Secant</button>
+          <button type="button" class="sub-tab-btn" id="subTabCalcConverterBtn" onclick="switchCalcTool('converter')">🔄 Area</button>
+        </div>
+
+        <div id="calc-tool-inverse">
+          <div class="card-panel">
+            <label>Point 1 (From)</label>
+            <div class="inline-inputs" style="margin-bottom: 8px;">
+              <input type="number" step="0.001" id="invE1" placeholder="Easting 1">
+              <input type="number" step="0.001" id="invN1" placeholder="Northing 1">
+            </div>
+            <label>Point 2 (To)</label>
+            <div class="inline-inputs" style="margin-bottom: 8px;">
+              <input type="number" step="0.001" id="invE2" placeholder="Easting 2">
+              <input type="number" step="0.001" id="invN2" placeholder="Northing 2">
+            </div>
+            <button type="button" class="primary-btn" onclick="executeInverseCalc()">Compute Inverse</button>
+            <div id="inverseResultBox" class="calc-output-box" style="display: none;"></div>
+          </div>
+        </div>
+
+        <div id="calc-tool-missing" style="display: none;">
+          <div class="card-panel">
+            <label>Missing Type</label>
+            <select id="missingTypeSelect" onchange="toggleMissingType()" style="margin-bottom: 8px;">
+              <option value="distances">Two Missing Distances (Known Bearings)</option>
+              <option value="bearings">Two Missing Bearings (Known Distances)</option>
+            </select>
+            <label>Closing Baseline (ΔE, ΔN)</label>
+            <div class="inline-inputs" style="margin-bottom: 8px;">
+              <input type="number" step="0.001" id="missBaseE" placeholder="Closing ΔE">
+              <input type="number" step="0.001" id="missBaseN" placeholder="Closing ΔN">
+            </div>
+            <div id="missingDistancesInput">
+              <input type="number" step="0.0001" id="missBg1" placeholder="Line 1 Bearing (DDD.MMSS)" style="margin-bottom: 6px;">
+              <input type="number" step="0.0001" id="missBg2" placeholder="Line 2 Bearing (DDD.MMSS)" style="margin-bottom: 8px;">
+            </div>
+            <div id="missingBearingsInput" style="display: none;">
+              <input type="number" step="0.001" id="missDist1" placeholder="Line 1 Distance (m)" style="margin-bottom: 6px;">
+              <input type="number" step="0.001" id="missDist2" placeholder="Line 2 Distance (m)" style="margin-bottom: 8px;">
+            </div>
+            <button type="button" class="primary-btn btn-lot" onclick="executeMissingDataCalc()">Solve Missing Data</button>
+            <div id="missingResultBox" class="calc-output-box" style="display: none;"></div>
+          </div>
+        </div>
+
+        <div id="calc-tool-secant" style="display: none;">
+          <div class="card-panel">
+            <input type="number" step="0.0001" id="secantBg1" placeholder="Incoming Bearing 1 (DDD.MMSS)" style="margin-bottom: 6px;">
+            <input type="number" step="0.0001" id="secantBg2" placeholder="Outgoing Bearing 2 (DDD.MMSS)" style="margin-bottom: 6px;">
+            <input type="number" step="0.001" id="secantWidth" placeholder="Road Width (m)" style="margin-bottom: 8px;">
+            <button type="button" class="primary-btn" onclick="executeSecantCalc()">Compute Secant Line</button>
+            <div id="secantResultBox" class="calc-output-box" style="display: none;"></div>
+          </div>
+        </div>
+
+        <div id="calc-tool-converter" style="display: none;">
+          <div class="card-panel">
+            <label>Area Unit Synchronizer</label>
+            <input type="number" step="0.001" id="convSqM" placeholder="Meter Persegi (m²)" oninput="convertAreaFrom('m2')" style="margin-bottom: 6px;">
+            <input type="number" step="0.00001" id="convHa" placeholder="Hektar (ha)" oninput="convertAreaFrom('ha')" style="margin-bottom: 6px;">
+            <input type="number" step="0.00001" id="convAc" placeholder="Ekar (ac)" oninput="convertAreaFrom('ac')" style="margin-bottom: 6px;">
+            <input type="number" step="0.01" id="convSqFt" placeholder="Kaki Persegi (ft²)" oninput="convertAreaFrom('ft2')">
+          </div>
+          <div class="card-panel">
+            <label>Mean Bearing Computation</label>
+            <input type="number" step="0.0001" id="meanBg1" placeholder="Forward Bearing (DDD.MMSS)" style="margin-bottom: 6px;">
+            <input type="number" step="0.0001" id="meanBg2" placeholder="Back Bearing (DDD.MMSS)" style="margin-bottom: 8px;">
+            <button type="button" class="primary-btn btn-secondary" onclick="executeMeanBearingCalc()">Compute Mean Bearing</button>
+            <div id="meanResultBox" class="calc-output-box" style="display: none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="primary-btn btn-next-step" onclick="switchTab('step3')" style="margin-top: 12px;">Next: Step 3 — Compare PO &amp; New ➔</button>
+    </div>
+
+    <!-- ===================================================================
+         STEP 3: COMPARE PO & NEW (PRIOR SURVEY VS NEW SURVEY)
+         =================================================================== -->
+    <div id="tab-step3" class="tab-content" style="display: none;">
+      <div class="step-header-banner">
+        <span class="step-pill">STEP 3 OF 4</span>
+        <span>Compare PO &amp; New Survey Lines</span>
+      </div>
+
+      <div class="section-title">
+        <span>Load Prior Survey (PO / PA) Data</span>
+        <button type="button" class="icon-btn" onclick="document.getElementById('poFileInput').click()">📁 Upload PO</button>
+        <input type="file" id="poFileInput" accept=".txt,.dat,.csv,.fbk" style="display: none;" onchange="handlePoFileSelect(event)">
+      </div>
+
+      <div class="card-panel" style="padding: 10px 12px; margin-bottom: 12px;">
+        <label style="font-size: 11px;">Add / Paste PO Boundary Line (From, To, PO Bearing, PO Dist)</label>
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <input type="text" id="poFromInput" placeholder="From (e.g. 6)">
+          <input type="text" id="poToInput" placeholder="To (e.g. 15)">
+        </div>
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <input type="text" id="poBgInput" placeholder="PO Bg (DDD-MM-SS)">
+          <input type="number" step="0.001" id="poDistInput" placeholder="PO Dist (m)">
+        </div>
+        <div class="inline-inputs">
+          <button type="button" class="primary-btn" onclick="addSinglePoComparison()" style="margin-top: 0;">+ Add PO Line</button>
+          <button type="button" class="primary-btn btn-secondary" onclick="autoPopulatePoFromCalc26()" style="margin-top: 0;" title="Auto-fill from Lot Boundary (Tanda Sempadan) lines">Auto-Fill Boundary</button>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>PO vs. New Comparison</span>
+        <span id="poDiffSummaryBadge" style="font-size: 10px; color: #ffea00; text-transform: none;">0 lines</span>
+      </div>
+
+      <div class="table-wrapper" style="max-height: 300px; margin-bottom: 12px;">
+        <table id="poCompareTable">
+          <thead>
+            <tr>
+              <th>Line</th>
+              <th>PO Bg / Dist</th>
+              <th>New Bg / Dist</th>
+              <th>ΔBg / ΔDist</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="5" style="color: #6a6d7c; padding: 14px;">Upload PO file or click "+ Add PO Line" / "Auto-Fill Boundary" to compare.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <button type="button" class="primary-btn btn-next-step" onclick="switchTab('step4')">Next: Step 4 — Lot &amp; Displacement ➔</button>
+    </div>
+
+    <!-- ===================================================================
+         STEP 4: LOT (PENANAMAN TANDA SEMPADAN) & DISPLACEMENT CHECK
+         =================================================================== -->
+    <div id="tab-step4" class="tab-content" style="display: none;">
+      <div class="step-header-banner">
+        <span class="step-pill">STEP 4 OF 4</span>
+        <span>Lot Boundary &amp; Stone Displacement</span>
+      </div>
+
+      <div class="section-title">
+        <span>4A. Lot Boundary (Penanaman Tanda Sempadan)</span>
+        <span id="totalLotAreaBadge" style="font-size: 10px; color: #25d366; text-transform: none;">0 m²</span>
+      </div>
+
+      <div class="inline-inputs" style="margin-bottom: 8px;">
+        <button type="button" class="primary-btn btn-lot" onclick="openLotModal()" style="margin-top: 0;">+ Trace Lot Clockwise</button>
+        <button type="button" class="primary-btn" onclick="autoDetectLotPolygons()" style="margin-top: 0;" title="Automatically form closed Lot polygons from planted Batu Sempadan">⚡ Auto-Detect Lot</button>
+      </div>
+
+      <div class="table-wrapper" style="max-height: 165px; margin-bottom: 12px;">
+        <table id="lotTable">
+          <thead>
+            <tr>
+              <th>PA / Lot</th>
+              <th>Area (m² / ha / ac)</th>
+              <th>Node</th>
+              <th>Act</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="section-title">
+        <span>4B. Existing Mark (BKL) Displacement</span>
+        <button type="button" class="icon-btn" onclick="document.getElementById('ndcdbFileInput').click()">📁 Load NDCDB Coords</button>
+        <input type="file" id="ndcdbFileInput" accept=".txt,.dat,.csv" style="display: none;" onchange="handleNdcdbCoordFile(event)">
+      </div>
+
+      <div class="card-panel" style="padding: 10px 12px; margin-bottom: 8px;">
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <div style="flex: 1;">
+            <label style="font-size: 10px;">Existing Mark ID (BKL)</label>
+            <select id="dispMarkSelect"></select>
+          </div>
+          <div style="width: 105px;">
+            <label style="font-size: 10px;">Tolerance (m)</label>
+            <input type="number" step="0.005" id="dispToleranceInput" value="0.050" onchange="renderDisplacementTable()">
+          </div>
+        </div>
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <input type="number" step="0.001" id="ndcdbEInput" placeholder="NDCDB Easting (X)">
+          <input type="number" step="0.001" id="ndcdbNInput" placeholder="NDCDB Northing (Y)">
+        </div>
+        <button type="button" class="primary-btn btn-datum" onclick="addNdcdbMarkComparison()" style="margin-top: 2px;">Compare Stone Coordinates</button>
+      </div>
+
+      <div class="table-wrapper" style="max-height: 150px; margin-bottom: 12px;">
+        <table id="displacementTable">
+          <thead>
+            <tr>
+              <th>Mark</th>
+              <th>ΔE (m)</th>
+              <th>ΔN (m)</th>
+              <th>Shift (m)</th>
+              <th>Check</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="5" style="color: #6a6d7c; padding: 10px;">Existing marks with tolerances (e.g. 0.03) auto-populate here.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="inline-inputs">
+        <button type="button" class="primary-btn btn-export" onclick="exportLotStnTxt()" style="margin-top: 0;">Export Lot Stn (.TXT)</button>
+        <button type="button" class="primary-btn" onclick="openExportModal()" style="margin-top: 0;">Export CAD/KML</button>
+      </div>
+    </div>
+
+    <div class="panel-footer-watermark">Copyright © CPDG Johor</div>
+  </div>
+
+  <!-- Resizer Gutter -->
+  <div class="resizer" id="dragResizer" title="Drag left/right to resize sidebar"></div>
+
+  <!-- Leaflet Map Viewport -->
+  <div class="canvas-container" id="canvasParent">
+    <div class="pick-banner" id="pickBanner">🎯 CLICK ANY STATION NODE ON MAP</div>
+
+    <div class="toolbar">
+      <button class="tool-btn" id="measureBtn" onclick="toggleMeasureTool()" title="Measure Inverse Bearing & Distance between 2 nodes">📐 Measure</button>
+      <button class="tool-btn" id="areaMeasureBtn" onclick="toggleAreaTool()" title="Measure enclosed area by clicking stations">📐 Area</button>
+      
+      <!-- Basemap & Plan Style Switcher Dropdown -->
+      <div class="dropdown-container">
+        <button class="tool-btn" onclick="toggleDropdown(event, 'basemapDropdownMenu')" title="Select Pelan Akui Sheet or Aerial Basemap">🗺️ Style / Map ▾</button>
+        <div class="dropdown-menu" id="basemapDropdownMenu">
+          <div class="dropdown-header">Cadastral Plan &amp; Grid</div>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="pelan_akui" onchange="setBasemap(this.value)">
+            <span>📄 Pelan Akui Sheet (White PA)</span>
+          </label>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="none" onchange="setBasemap(this.value)">
+            <span>⬛ CAD Dark Grid</span>
+          </label>
+
+          <div class="dropdown-header">Satellite &amp; Imagery</div>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="google_sat" checked onchange="setBasemap(this.value)">
+            <span>Google Satellite Hybrid</span>
+          </label>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="esri_sat" onchange="setBasemap(this.value)">
+            <span>Esri World Imagery</span>
+          </label>
+          
+          <div class="dropdown-header">Vector &amp; Streets</div>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="google_streets" onchange="setBasemap(this.value)">
+            <span>Google Streets</span>
+          </label>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="osm" onchange="setBasemap(this.value)">
+            <span>OpenStreetMap Standard</span>
+          </label>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="esri_topo" onchange="setBasemap(this.value)">
+            <span>Esri Topographic</span>
+          </label>
+          
+          <div class="toggle-slider-wrap">
+            <span>Opacity:</span>
+            <input type="range" id="basemapOpacity" min="10" max="100" value="85" oninput="changeBasemapOpacity(this.value)">
+          </div>
+        </div>
+      </div>
+
+      <!-- View Visibility Dropdown (Survey Components & Annotations) -->
+      <div class="dropdown-container">
+        <button class="tool-btn" onclick="toggleDropdown(event, 'viewDropdownMenu')" title="Toggle Survey Components & Display Layers">👁️ View ▾</button>
+        <div class="dropdown-menu" id="viewDropdownMenu" style="min-width: 245px;">
+          <div class="dropdown-header">Survey Components</div>
+          <label class="toggle-item">
+            <span>🔴 Lot Boundary (Tanda Sempadan)</span>
+            <input type="checkbox" id="showLotLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>🔵 Traverse Loop (Terabas)</span>
+            <input type="checkbox" id="showTraverseLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>⚪ Connection / Radiation Ties</span>
+            <input type="checkbox" id="showTieLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+
+          <div class="dropdown-header">Annotations &amp; Style</div>
+          <label class="toggle-item">
+            <span>PA Rotated Bearing &amp; Dist</span>
+            <input type="checkbox" id="paAlignedLabelsToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>Bearing / Distance Text</span>
+            <input type="checkbox" id="showLineDataToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>STN / Stone IDs</span>
+            <input type="checkbox" id="showStnLabelsToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>Lot Area Stamp (m² / ha / ek)</span>
+            <input type="checkbox" id="showLotAreaToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>Map Legend</span>
+            <input type="checkbox" id="showLegendToggle" checked onchange="toggleLegendVisibility(this.checked)">
+          </label>
+        </div>
+      </div>
+
+      <button class="tool-btn" id="undoBtnTop" onclick="undo()" disabled title="Undo (Ctrl+Z)">↩ Undo</button>
+      <button class="tool-btn" id="redoBtnTop" onclick="redo()" disabled title="Redo (Ctrl+Y)">↪ Redo</button>
+      <button class="tool-btn" onclick="zoomIn()">Zoom +</button>
+      <button class="tool-btn" onclick="zoomOut()">Zoom −</button>
+      <button class="tool-btn" onclick="zoomExtents()">Fit View</button>
+      <button class="tool-btn" onclick="clearAllJobData()" title="Clear all stations, lines, and lots" style="color: #ff5566;">🗑️ Clear</button>
+    </div>
+    
+    <!-- Leaflet Map Mount -->
+    <div id="cadMap"></div>
+    
+    <div class="inspector-toast" id="inspectorToast">
+      <div style="font-weight: 800; color: #00f2ff; margin-bottom: 6px; text-transform: uppercase;" id="toastTitle">Station Inspector</div>
+      <div id="toastBody" style="color: #ffffff; line-height: 1.5; font-size: 12px; margin-bottom: 8px;"></div>
+      <button type="button" id="toastDatumBtn" class="primary-btn btn-datum" style="padding: 5px; font-size: 11px; margin-top: 0;">Configure Fix Coordinates</button>
+      <button type="button" id="toastDeleteStnBtn" class="primary-btn btn-danger" style="padding: 5px; font-size: 11px; margin-top: 6px;" onclick="promptDeleteStationFromToast()">🗑️ Delete Station</button>
+    </div>
+
+    <!-- CAD Map Legend Overlay -->
+    <div class="map-legend" id="mapLegend">
+      <div class="legend-header" onclick="toggleLegendCollapse()" title="Click to expand/collapse legend">
+        <span>🗺️ SURVEY &amp; PA LEGEND</span>
+        <span id="legendCollapseIcon">▾</span>
+      </div>
+      <div class="legend-body" id="mapLegendBody">
+        <div class="legend-section">Component B: Lot (Tanda Sempadan)</div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-pa-red"></span>
+          <span>New Lot Boundary (PA Red)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-amber-dash"></span>
+          <span>Calculated / PO Line (Code 26)</span>
+        </div>
+
+        <div class="legend-section">Component A: Traverse (Terabas)</div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-cyan"></span>
+          <span>Traverse Loop (Pkt → Pkt)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-tie-dash"></span>
+          <span>Connection / Radiation Tie</span>
+        </div>
+
+        <div class="legend-section">Stations &amp; Boundary Marks</div>
+        <div class="legend-row">
+          <span class="leg-sym leg-sym-fix">▲</span>
+          <span>Datum Fix Point (FIX)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-sym leg-sym-bkl">○</span>
+          <span>Batu Konkrit Lama (BKL)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-sym leg-sym-bkb">●</span>
+          <span>Batu Konkrit Baru (BKB)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-sym leg-sym-pkt">●</span>
+          <span>Traverse Piket (Pkt)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="instructions">Leaflet CAD Viewport | Drag: Pan | Scroll: Zoom | Click Line/Lot/Station to Inspect | ESC: Clear</div>
+    <div class="canvas-copyright" id="canvasCopyright">Copyright © CPDG Johor</div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <h3 style="margin-bottom: 14px; font-size: 15px; color: #ffffff; font-weight: 800;">Edit Line Record</h3>
+    <input type="hidden" id="editLegIndex">
+    
+    <div class="form-group">
+      <label>Survey Component Layer</label>
+      <select id="editLegLayer">
+        <option value="lot">Lot Boundary (Penanaman Tanda Sempadan)</option>
+        <option value="traverse">Traverse Line (Garisan Terabas)</option>
+        <option value="tie">Connection / Radiation Tie</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <div class="inline-inputs">
+        <div>
+          <label>From STN ID</label>
+          <input type="text" id="editFromStn">
+        </div>
+        <div>
+          <label>To STN ID</label>
+          <input type="text" id="editToStn">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Bearing (DDD - MM - SS)</label>
+      <div class="inline-inputs">
+        <input type="number" id="editDeg" placeholder="DDD">
+        <input type="number" id="editMin" placeholder="MM">
+        <input type="number" id="editSec" placeholder="SS">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Distance (Meters)</label>
+      <input type="number" step="0.001" id="editDist">
+    </div>
+
+    <button type="button" class="primary-btn" onclick="saveLegEdit()">Save Changes</button>
+    <button type="button" class="primary-btn btn-secondary" onclick="closeEditModal()" style="margin-top: 6px;">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="datumModal">
+  <div class="modal-box">
+    <h3 style="margin-bottom: 14px; font-size: 15px; color: #ffea00; font-weight: 800;">🔺 Configure Fix Coordinates</h3>
+    <input type="hidden" id="datumStnId">
+    
+    <div class="form-group">
+      <label>Station ID</label>
+      <input type="text" id="datumStnDisplay" readonly style="opacity: 0.7;">
+    </div>
+
+    <div class="form-group">
+      <div class="inline-inputs">
+        <div>
+          <label>Fixed Easting (X)</label>
+          <input type="number" step="0.001" id="datumEastingInput">
+        </div>
+        <div>
+          <label>Fixed Northing (Y)</label>
+          <input type="number" step="0.001" id="datumNorthingInput">
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="primary-btn btn-datum" onclick="saveDatumCoordinates()">Save &amp; Recalculate Traverse</button>
+    <button type="button" class="primary-btn btn-danger" id="removeDatumBtn" onclick="removeSelectedDatum()" style="margin-top: 6px;">Unset Fix Status</button>
+    <button type="button" class="primary-btn btn-danger" id="deleteDatumStnBtn" onclick="deleteStationFromDatumModal()" style="margin-top: 6px;">🗑️ Delete Station Completely</button>
+    <button type="button" class="primary-btn btn-secondary" onclick="closeDatumModal()" style="margin-top: 6px;">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="deleteStnModal">
+  <div class="modal-box" style="border: 1px solid #ff3344;">
+    <h3 style="margin-bottom: 10px; font-size: 15px; color: #ff5566; font-weight: 800;">🗑️ Delete Station Confirmation</h3>
+    <input type="hidden" id="pendingDeleteStnId">
+    <p style="font-size: 12px; color: #d0d2e0; line-height: 1.5; margin-bottom: 14px;" id="deleteStnWarningBody">
+      Are you sure you want to delete this station?
+    </p>
+
+    <button type="button" class="primary-btn btn-danger" onclick="confirmExecuteDeleteStation()">Yes, Delete Station &amp; Connected Lines</button>
+    <button type="button" class="primary-btn btn-secondary" onclick="closeDeleteStnModal()" style="margin-top: 6px;">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lotModal">
+  <div class="modal-box">
+    <h3 style="margin-bottom: 14px; font-size: 15px; color: #ffffff; font-weight: 800;">Create Lot Stn Record</h3>
+    
+    <div class="form-group">
+      <label>No. PA (Certified Plan No.)</label>
+      <input type="text" id="lotPaInput" placeholder="e.g. PA 12430" value="PA 12430">
+    </div>
+
+    <div class="form-group">
+      <label>UPI (Unique Parcel Identifier)</label>
+      <input type="text" id="lotUpiInput" placeholder="e.g. 0102060004927" value="0102060004927">
+    </div>
+
+    <div class="form-group">
+      <label>Lot Label Override (Optional, e.g. PTD 4927)</label>
+      <input type="text" id="lotCustomLabelInput" placeholder="Leave blank to auto-extract from UPI (e.g. PTD 4927)">
+    </div>
+
+    <button type="button" class="primary-btn btn-lot" onclick="startLotSelection()">Next: Select Boundary Stones Clockwise</button>
+    <button type="button" class="primary-btn btn-secondary" onclick="closeLotModal()" style="margin-top: 6px;">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="editLotModal">
+  <div class="modal-box">
+    <h3 style="margin-bottom: 14px; font-size: 15px; color: #ffffff; font-weight: 800;">Edit Lot Stn Record</h3>
+    <input type="hidden" id="editLotIndex">
+    
+    <div class="form-group">
+      <label>No. PA (Certified Plan No.)</label>
+      <input type="text" id="editLotPa">
+    </div>
+
+    <div class="form-group">
+      <label>UPI (Unique Parcel Identifier)</label>
+      <input type="text" id="editLotUpi">
+    </div>
+
+    <div class="form-group">
+      <label>Lot Display Title (e.g. PTD 4927 or Lot 1519)</label>
+      <input type="text" id="editLotLabel">
+    </div>
+
+    <div class="form-group">
+      <label>Node Sequence (Comma Separated)</label>
+      <input type="text" id="editLotNodesStr">
+    </div>
+
+    <button type="button" class="primary-btn btn-lot" onclick="saveLotEdit()">Save Lot Changes</button>
+    <button type="button" class="primary-btn btn-secondary" onclick="closeEditLotModal()" style="margin-top: 6px;">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="closureModal">
+  <div class="modal-box" style="border: 1px solid #ffea00;">
+    <h3 style="margin-bottom: 10px; font-size: 15px; color: #ffea00; font-weight: 800;">⚠️ Line Unclosed Warning</h3>
+    <p style="font-size: 12px; color: #d0d2e0; line-height: 1.5; margin-bottom: 14px;" id="closureWarningBody">
+      The calculated line endpoint is outside the 0.05m tolerance buffer of existing Station ID.
+    </p>
+
+    <button type="button" class="primary-btn btn-danger" onclick="confirmProceedDuplicate()">Proceed (Create Duplicate Node)</button>
+    <button type="button" class="primary-btn btn-secondary" onclick="closeClosureModal()" style="margin-top: 6px;">Cancel &amp; Fix Entry</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="exportModal">
+  <div class="modal-box">
+    <h3 style="margin-bottom: 14px; font-size: 15px; color: #ffffff; font-weight: 800;">Export CAD &amp; KML Files</h3>
+    
+    <div class="form-group">
+      <label>Select Export Format</label>
+      <select id="exportFormat">
+        <option value="txt">KDE Survey Text File (.TXT)</option>
+        <option value="dxf">AutoCAD Vector Drawing (.DXF)</option>
+        <option value="kml">Google Earth Overlay (.KML)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Bearing Weightage (TXT export)</label>
+      <input type="number" id="bearingWeight" value="15">
+    </div>
+    <div class="form-group">
+      <label>Distance Weightage (TXT export)</label>
+      <input type="number" id="distanceWeight" value="0.01">
+    </div>
+
+    <button type="button" class="primary-btn btn-export" onclick="executeExport()">Generate &amp; Download</button>
+    <button type="button" class="primary-btn btn-secondary" onclick="closeExportModal()" style="margin-top: 6px;">Cancel</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

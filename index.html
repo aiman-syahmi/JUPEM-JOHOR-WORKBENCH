@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JUPEM JOHOR WORKBENCH</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    if (typeof L === 'undefined') {
+      document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />');
+      document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>');
+    }
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js" crossorigin=""></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin=""></script>
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" crossorigin=""></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin=""></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" crossorigin=""></script>
+
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div class="global-toast" id="globalToast"></div>
+
+<div class="app-container">
+  <div class="controls" id="controlsSidebar">
+    <div class="brand-header">
+      <span class="brand-title">JUPEM JOHOR WORKBENCH</span>
+      <span class="brand-badge">UPLOAD &amp; PLOT</span>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tabUploadBtn" onclick="switchTab('upload')">1. Upload</button>
+      <button class="tab-btn" id="tabLogsBtn" onclick="switchTab('logs')">2. Lines &amp; Stns</button>
+      <button class="tab-btn" id="tabCogoBtn" onclick="switchTab('cogo')">3. COGO / EQC</button>
+    </div>
+
+    <!-- ===================================================================
+         TAB 1: UPLOAD SURVEY DATA & DATUM FIX
+         =================================================================== -->
+    <div id="tab-upload" class="tab-content">
+      <div class="section-title">1A. Upload Fieldbook / eKadaster Package</div>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-zone-title">📁 Choose or Drag &amp; Drop File(s)</div>
+        <div class="drop-zone-desc">Supports 16-ASCII (.ZIP), .FBK, .TPS, .COR, .LOT, Star*Net (.DAT/.PTS), or CSV</div>
+        <input type="file" id="fileInput" multiple style="display: none;" onchange="handleFileSelect(event)">
+      </div>
+
+      <div class="card-panel" style="padding: 10px 12px; margin-bottom: 12px;">
+        <label style="margin-bottom: 5px; color: #00f2ff;">Extraction Filter</label>
+        <select id="fbkImportMode">
+          <option value="eqc_full" selected>Standard (Traverse + Ties + PO/Subdivision)</option>
+          <option value="eqc_traverse">Main Traverse Only (Terabas)</option>
+          <option value="eqc_all">All Observations (Excl. Baseline 22 &amp; Zero-Bg)</option>
+        </select>
+        <div id="importSummaryBox" style="font-size: 11px; color: #8a8d9b; margin-top: 6px; line-height: 1.4;">
+          Ready to import 16-ASCII .ZIP, .FBK, .TPS, .COR, .DAT, or .CSV files.
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 10px;">
+        <label>Or Paste Raw File Content:</label>
+        <textarea id="importPasteArea" style="min-height: 95px;" placeholder="Paste .FBK, .TPS, Star*Net .DAT, or KDE .TXT content here..."></textarea>
+      </div>
+
+      <label class="toggle-item" style="margin-bottom: 8px; font-size: 12px;">
+        <span>Clear previous job before importing</span>
+        <input type="checkbox" id="clearBeforeImportToggle" checked>
+      </label>
+
+      <div class="inline-inputs" style="margin-bottom: 8px;">
+        <button type="button" class="primary-btn" onclick="parseAndImportData()" style="margin-top: 0;">⚡ Process Data</button>
+        <button type="button" class="primary-btn btn-danger" onclick="clearAllJobData()" style="margin-top: 0; width: 42%;">🗑️ Reset</button>
+      </div>
+      <div class="inline-inputs" style="margin-bottom: 16px;">
+        <button type="button" id="pickLotBtn" class="primary-btn btn-lot" onclick="togglePickLotMode()" style="margin-top: 0;">🎯 Pick Lot Stones Manually</button>
+      </div>
+
+      <div class="section-title">
+        <span>1B. Cadastral CRS &amp; Datum Fix</span>
+        <button type="button" id="pickDatumBtn" class="icon-btn" onclick="togglePickDatum()" title="Click a station on map to set as Fix">🎯 PICK FIX</button>
+      </div>
+
+      <div class="card-panel">
+        <label>Malaysian State Cadastral CRS</label>
+        <select id="crsSelect" onchange="onCrsChange()" style="margin-bottom: 10px;">
+          <option value="johor_gdm2000" selected>Johor Cassini (GDM2000)</option>
+          <option value="johor_kertau">Johor Cassini (Kertau 1948)</option>
+          <option value="selangor_gdm2000">Selangor &amp; KL Cassini (GDM2000)</option>
+          <option value="selangor_kertau">Selangor &amp; KL Cassini (Kertau 1948)</option>
+          <option value="perak_gdm2000">Perak Cassini (GDM2000)</option>
+          <option value="perak_kertau">Perak Cassini (Kertau 1948)</option>
+          <option value="kedah_gdm2000">Kedah &amp; Perlis Cassini (GDM2000)</option>
+          <option value="kedah_kertau">Kedah &amp; Perlis Cassini (Kertau 1948)</option>
+          <option value="penang_gdm2000">Penang Cassini (GDM2000)</option>
+          <option value="penang_kertau">Penang Cassini (Kertau 1948)</option>
+          <option value="n9_gdm2000">NS &amp; Melaka Cassini (GDM2000)</option>
+          <option value="n9_kertau">NS &amp; Melaka Cassini (Kertau 1948)</option>
+          <option value="pahang_gdm2000">Pahang Cassini (GDM2000)</option>
+          <option value="pahang_kertau">Pahang Cassini (Kertau 1948)</option>
+          <option value="kelantan_gdm2000">Kelantan Cassini (GDM2000)</option>
+          <option value="kelantan_kertau">Kelantan Cassini (Kertau 1948)</option>
+          <option value="terengganu_gdm2000">Terengganu Cassini (GDM2000)</option>
+          <option value="terengganu_kertau">Terengganu Cassini (Kertau 1948)</option>
+          <option value="custom">Custom WGS84 Lat/Long Fix</option>
+        </select>
+
+        <label>Fix Station ID</label>
+        <input type="text" id="initialStn" placeholder="e.g. 1 or 7" style="margin-bottom: 8px;">
+
+        <div class="inline-inputs" style="margin-bottom: 8px;">
+          <div>
+            <label>Easting (X)</label>
+            <input type="number" step="0.001" id="datumE" placeholder="0.000">
+          </div>
+          <div>
+            <label>Northing (Y)</label>
+            <input type="number" step="0.001" id="datumN" placeholder="0.000">
+          </div>
+        </div>
+
+        <div id="customGpsBlock" style="display: none;">
+          <div class="inline-inputs" style="margin-bottom: 8px;">
+            <div>
+              <label>GPS Lat (°N)</label>
+              <input type="number" step="0.000001" id="datumLat" value="1.465500">
+            </div>
+            <div>
+              <label>GPS Long (°E)</label>
+              <input type="number" step="0.000001" id="datumLng" value="103.757800">
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="primary-btn btn-datum" onclick="addOrUpdateFixPoint()">🔺 Set / Shift Datum Fix Point</button>
+      </div>
+    </div>
+
+    <!-- ===================================================================
+         TAB 2: PARSED LINES & STATIONS VERIFICATION LOG
+         =================================================================== -->
+    <div id="tab-logs" class="tab-content" style="display: none;">
+      <div class="sub-tab-bar">
+        <button type="button" class="sub-tab-btn active" id="subTabLinesBtn" onclick="switchLogSubTab('lines')">
+          <span>📏 Lines</span>
+          <span class="count-pill" id="lineCountBadge">0</span>
+        </button>
+        <button type="button" class="sub-tab-btn" id="subTabStnsBtn" onclick="switchLogSubTab('stns')">
+          <span>📍 Stations</span>
+          <span class="count-pill" id="stnCountBadge">0</span>
+        </button>
+      </div>
+
+      <div id="log-subview-lines">
+        <div class="inline-inputs" style="margin-bottom: 8px;">
+          <select id="filterLayerType" onchange="updateTable()">
+            <option value="">All Layers</option>
+            <option value="lot">New Lot Boundary (PA Red)</option>
+            <option value="traverse">Traverse (Terabas)</option>
+            <option value="tie">Radiation / Tie</option>
+            <option value="po">PO / Calc (Code 26/16)</option>
+            <option value="subdiv">Subdivision (Code 13/23)</option>
+          </select>
+          <select id="filterFromStn" onchange="updateTable()">
+            <option value="">All From</option>
+          </select>
+          <select id="filterToStn" onchange="updateTable()">
+            <option value="">All To</option>
+          </select>
+        </div>
+
+        <div class="table-wrapper">
+          <table id="traverseTable">
+            <thead>
+              <tr>
+                <th>From</th>
+                <th>To</th>
+                <th>Bearing</th>
+                <th>Dist(m)</th>
+                <th>Code</th>
+                <th>Layer</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="log-subview-stns" style="display: none;">
+        <input type="text" id="stnSearchFilter" placeholder="🔍 Filter Station ID or Mark (Pkt/BKL/BKB/BL)..." oninput="updateStnTable()" style="margin-bottom: 8px;">
+        <div class="table-wrapper">
+          <table id="stnTable">
+            <thead>
+              <tr>
+                <th>STN</th>
+                <th>Mark</th>
+                <th>Easting (X)</th>
+                <th>Northing (Y)</th>
+                <th>Fix</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================
+         TAB 3: AUTOMATED COGO & EQC AUDIT (FROM 16-ASCII PACKAGE)
+         =================================================================== -->
+    <div id="tab-cogo" class="tab-content" style="display: none;">
+      <div class="section-title">3A. Auto Lot Boundary Inverse &amp; Residuals</div>
+      <div class="card-panel" style="padding: 10px;">
+        <label>Select Lot (Auto-Loaded from .TPS / .BDY)</label>
+        <select id="cogoLotSelector" onchange="onCogoLotChange()" style="margin-bottom: 8px;">
+          <option value="">Upload a 16-ASCII file first</option>
+        </select>
+        <div id="cogoAutoLotTable"></div>
+      </div>
+
+      <div class="section-title">3B. Auto Traverse Misclosure &amp; LSA Check</div>
+      <div class="card-panel" style="padding: 10px;">
+        <div id="cogoTraverseSummary" style="font-size: 11px; color: #b5b8c5; line-height: 1.5;">
+          Awaiting 16-ASCII survey upload...
+        </div>
+      </div>
+
+      <div class="section-title">3C. Auto PO &amp; Subdivision Computed Lines</div>
+      <div class="card-panel" style="padding: 10px;">
+        <div id="missingLineResult" style="font-size: 11px; color: #b5b8c5; line-height: 1.4;">
+          Awaiting 16-ASCII survey upload...
+        </div>
+      </div>
+
+      <div class="section-title">3D. Auto Road Reserve Width Check</div>
+      <div class="card-panel" style="padding: 10px;">
+        <div id="secantResult" style="font-size: 11px; color: #b5b8c5; line-height: 1.4;">
+          Awaiting 16-ASCII survey upload...
+        </div>
+      </div>
+
+      <div class="section-title">3E. Auto Lot Area Audit &amp; Unit Converter</div>
+      <div class="card-panel" style="padding: 10px;">
+        <div id="cogoAreaAuditNote" style="font-size: 11px; color: #b5b8c5; margin-bottom: 8px; line-height: 1.4;"></div>
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <div>
+            <label>Meter Persegi (m²)</label>
+            <input type="number" step="0.001" id="areaSqM" oninput="convertAreaFrom('sqm')">
+          </div>
+          <div>
+            <label>Hektar (ha)</label>
+            <input type="number" step="0.0001" id="areaHa" oninput="convertAreaFrom('ha')">
+          </div>
+        </div>
+        <div class="inline-inputs">
+          <div>
+            <label>Ekar (ac)</label>
+            <input type="number" step="0.0001" id="areaAcre" oninput="convertAreaFrom('acre')">
+          </div>
+          <div>
+            <label>Kaki Persegi (ft²)</label>
+            <input type="number" step="0.01" id="areaSqFt" oninput="convertAreaFrom('sqft')">
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">3F. Quick 2-Station Join (Optional)</div>
+      <div class="card-panel" style="padding: 10px;">
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <select id="cogoStnA" onchange="onCogoStationSelect('A')"><option value="">-- From Stn --</option></select>
+          <select id="cogoStnB" onchange="onCogoStationSelect('B')"><option value="">-- To Stn --</option></select>
+        </div>
+        <input type="hidden" id="cogoE1"><input type="hidden" id="cogoN1">
+        <input type="hidden" id="cogoE2"><input type="hidden" id="cogoN2">
+        <div id="cogoInverseResult" style="font-size: 11px; color: #b5b8c5; line-height: 1.4;">
+          Pick any two stations to check direct bearing &amp; distance.
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-footer-watermark">Copyright © CPDG Johor</div>
+  </div>
+
+  <!-- Resizer Gutter -->
+  <div class="resizer" id="dragResizer" title="Drag left/right to resize sidebar"></div>
+
+  <!-- Leaflet Map Viewport -->
+  <div class="canvas-container" id="canvasParent">
+    <div class="pick-banner" id="pickBanner">🎯 CLICK ANY STATION NODE ON MAP TO SET AS DATUM FIX</div>
+
+    <div class="toolbar">
+      <div class="dropdown-container">
+        <button class="tool-btn" onclick="toggleDropdown(event, 'basemapDropdownMenu')" title="Select Grid or Basemap">🗺️ Map / Grid ▾</button>
+        <div class="dropdown-menu" id="basemapDropdownMenu">
+          <div class="dropdown-header">CAD &amp; Plan Sheets</div>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="none" checked onchange="setBasemap(this.value)">
+            <span>⬛ CAD Dark Grid</span>
+          </label>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="pelan_akui" onchange="setBasemap(this.value)">
+            <span>📄 Light Sheet (White)</span>
+          </label>
+
+          <div class="dropdown-header">Satellite &amp; Streets</div>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="google_sat" onchange="setBasemap(this.value)">
+            <span>Google Satellite Hybrid</span>
+          </label>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="esri_sat" onchange="setBasemap(this.value)">
+            <span>Esri World Imagery</span>
+          </label>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="google_streets" onchange="setBasemap(this.value)">
+            <span>Google Streets</span>
+          </label>
+          <label class="radio-item">
+            <input type="radio" name="basemapRadio" value="osm" onchange="setBasemap(this.value)">
+            <span>OpenStreetMap</span>
+          </label>
+
+          <div class="toggle-slider-wrap">
+            <span>Opacity:</span>
+            <input type="range" id="basemapOpacity" min="10" max="100" value="85" oninput="changeBasemapOpacity(this.value)">
+          </div>
+        </div>
+      </div>
+
+      <div class="dropdown-container">
+        <button class="tool-btn" onclick="toggleDropdown(event, 'viewDropdownMenu')" title="Toggle Layers & Labels">👁️ View ▾</button>
+        <div class="dropdown-menu" id="viewDropdownMenu" style="min-width: 245px;">
+          <div class="dropdown-header">Line Layers</div>
+          <label class="toggle-item">
+            <span>🔴 New Lot Boundary (PA Red)</span>
+            <input type="checkbox" id="showLotLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>🔵 Traverse Loop (Terabas)</span>
+            <input type="checkbox" id="showTraverseLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>⚪ Radiation / Tie Shots</span>
+            <input type="checkbox" id="showTieLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>🟠 PO / Calc Lines (Code 26/16)</span>
+            <input type="checkbox" id="showPoLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>🟢 Subdivision Lines (Code 13/23)</span>
+            <input type="checkbox" id="showSubdivLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+
+          <div class="dropdown-header">Labels &amp; Legend</div>
+          <label class="toggle-item">
+            <span>Bearing / Distance Text</span>
+            <input type="checkbox" id="showLineDataToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>Rotate Labels Along Line</span>
+            <input type="checkbox" id="paAlignedLabelsToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>STN / Stone IDs</span>
+            <input type="checkbox" id="showStnLabelsToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
+            <span>Map Legend</span>
+            <input type="checkbox" id="showLegendToggle" checked onchange="toggleLegendVisibility(this.checked)">
+          </label>
+        </div>
+      </div>
+
+      <button class="tool-btn" onclick="zoomIn()">Zoom +</button>
+      <button class="tool-btn" onclick="zoomOut()">Zoom −</button>
+      <button class="tool-btn" onclick="zoomExtents()">Fit View</button>
+      <button class="tool-btn" onclick="clearAllJobData()" style="color: #ff5566;">🗑️ Clear</button>
+
+      <div class="dropdown-container">
+        <button class="tool-btn" onclick="toggleDropdown(event, 'styleDropdownMenu')" title="Customize Line & Text Styling">⚙️ Plot Style ▾</button>
+        <button class="tool-btn" onclick="togglePaTiffDrawer()" title="Open Pelan Akui (.TIFF / .PDF) Viewer & Map Overlay" style="color: #ffea00;">📄 PA .TIFF</button>
+        <button class="tool-btn" onclick="toggleGeminiDrawer()" title="Ask Gemini Cadastral Assistant" style="color: #7dd3fc; border-color: rgba(125, 211, 252, 0.45);">✨ Ask Gemini</button>
+        <div class="dropdown-menu" id="styleDropdownMenu" style="min-width: 265px; padding: 10px 12px;" onclick="event.stopPropagation()">
+          <div class="dropdown-header" style="margin-top: 0;">Target Layer</div>
+          <select id="styleTargetLayer" onchange="syncPlotStyleUI()" style="margin-bottom: 8px; font-size: 11px; padding: 5px;">
+            <option value="lot">🔴 Lot Boundary (PA Red)</option>
+            <option value="traverse">🔵 Traverse Loop (Terabas)</option>
+            <option value="tie">⚪ Radiation / Tie Shots</option>
+            <option value="po">🟠 PO / Calc Lines</option>
+            <option value="subdiv">🟢 Subdivision Lines</option>
+          </select>
+
+          <div class="dropdown-header">Line Appearance</div>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 12px;">
+            <span>1. Line Color</span>
+            <input type="color" id="styleLineColor" value="#ff4d4d" oninput="updatePlotStyleFromUI()" style="width: 44px; height: 24px; border: none; background: transparent; cursor: pointer;">
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 12px;">
+            <span>2. Line Type</span>
+            <select id="styleLineType" onchange="updatePlotStyleFromUI()" style="width: 125px; font-size: 11px; padding: 4px;">
+              <option value="solid">Solid (———)</option>
+              <option value="dashed">Dashed (- - -)</option>
+              <option value="dotted">Dotted (· · · ·)</option>
+              <option value="dashdot">Dash-Dot (- · -)</option>
+            </select>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px;">
+            <span>3. Line Weight (<b id="styleLineWeightVal">2.8</b>px)</span>
+            <input type="range" id="styleLineWeight" min="0.5" max="7" step="0.5" value="2.8" oninput="updatePlotStyleFromUI()" style="width: 110px;">
+          </div>
+
+          <div class="dropdown-header">Label Typography (Global)</div>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 12px;">
+            <span>4. Text Color</span>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <label style="font-size: 10px; color: #8a8d9b; display: flex; align-items: center; gap: 3px; margin: 0;">
+                <input type="checkbox" id="styleTextAutoToggle" checked onchange="updatePlotStyleFromUI()"> Auto
+              </label>
+              <input type="color" id="styleTextColor" value="#ffffff" oninput="document.getElementById('styleTextAutoToggle').checked=false; updatePlotStyleFromUI()" style="width: 38px; height: 22px; border: none; background: transparent; cursor: pointer;">
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 12px;">
+            <span>5. Text Size (<b id="styleTextSizeVal">11</b>px)</span>
+            <input type="range" id="styleTextSize" min="8" max="18" step="1" value="11" oninput="updatePlotStyleFromUI()" style="width: 110px;">
+          </div>
+
+          <button type="button" class="primary-btn btn-secondary" style="margin-top: 0; padding: 5px; font-size: 11px;" onclick="resetPlotStyles()">↺ Reset Default Styles</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="cadMap"></div>
+
+    <div class="inspector-toast" id="inspectorToast">
+      <div style="font-weight: 800; color: #00f2ff; margin-bottom: 6px; text-transform: uppercase;" id="toastTitle">Station Inspector</div>
+      <div id="toastBody" style="color: #ffffff; line-height: 1.5; font-size: 12px; margin-bottom: 8px;"></div>
+      <button type="button" id="toastDatumBtn" class="primary-btn btn-datum" style="padding: 5px; font-size: 11px; margin-top: 0;">Set as Datum Fix</button>
+    </div>
+
+    <!-- Floating Pelan Akui (.TIFF / .PDF) Multi-Plan Viewer & Map Overlay -->
+    <div id="paTiffDrawer" style="display: none; position: absolute; top: 54px; right: 14px; width: 400px; max-width: 92vw; height: 515px; background: rgba(16, 19, 28, 0.96); border: 1px solid #2e3346; border-radius: 8px; z-index: 950; flex-direction: column; box-shadow: 0 12px 32px rgba(0,0,0,0.65); backdrop-filter: blur(8px);">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #262936; background: #141824; border-radius: 8px 8px 0 0;">
+        <span style="font-weight: 800; font-size: 12px; color: #ffea00;">📄 PELAN AKUI MULTI-PLAN CHECKER</span>
+        <div style="display: flex; gap: 5px;">
+          <button type="button" class="icon-btn" onclick="document.getElementById('paTiffFileInput').click()" title="Add one or more PA .TIFF / .PDF files">➕ Add PA(s)</button>
+          <button type="button" class="icon-btn" onclick="togglePaTiffDrawer(false)">✕</button>
+        </div>
+        <input type="file" id="paTiffFileInput" accept=".tif,.tiff,.pdf,.png,.jpg,.jpeg" multiple style="display: none;" onchange="handlePaTiffFileSelect(event)">
+      </div>
+
+      <!-- Active Plan Selector Bar -->
+      <div style="display: flex; gap: 5px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #222634; background: #10131c;">
+        <select id="paPlanSelector" onchange="selectActivePaPlan(this.value)" style="flex: 1; font-size: 11px; padding: 4px 6px;">
+          <option value="">-- No PA Plans Loaded --</option>
+        </select>
+        <button type="button" class="icon-btn" style="color: #ff5566; border-color: #ff5566;" onclick="removeActivePaPlan()" title="Remove selected PA plan">🗑️</button>
+      </div>
+
+      <div id="paTiffStatus" style="font-size: 10.5px; color: #b5b8c5; padding: 5px 12px; border-bottom: 1px solid #222634;">
+        Click <b>➕ Add PA(s)</b> to load one or multiple signed Pelan Akui (.TIFF / .PDF).
+      </div>
+
+      <!-- Pan/Zoom Image Viewport -->
+      <div id="paTiffViewport" style="position: relative; flex: 1; overflow: hidden; background: #0a0c12; cursor: grab;">
+        <div id="paTiffEmptyState" onclick="document.getElementById('paTiffFileInput').click()" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #8a8d9b; font-size: 12px; cursor: pointer; text-align: center; padding: 20px;">
+          <div style="font-size: 26px; margin-bottom: 6px;">🗺️</div>
+          <div>Click <b>➕ Add PA(s)</b> to load neighboring or previous Pelan Akui plans</div>
+          <div style="font-size: 10px; margin-top: 4px; opacity: 0.75;">Multi-file supported • Scroll to zoom • Drag to pan • Snap each PA to map</div>
+        </div>
+        <div id="paTiffStage" style="position: absolute; top: 0; left: 0; transform-origin: 0 0;">
+          <img id="paTiffImg" style="display: none; max-width: none; user-select: none; pointer-events: none;">
+          <div id="paPin1" style="display: none; position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #ffea00; border: 2px solid #000; color: #000; font-size: 9px; font-weight: 900; text-align: center; line-height: 10px; pointer-events: none;">1</div>
+          <div id="paPin2" style="display: none; position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #00f2ff; border: 2px solid #000; color: #000; font-size: 9px; font-weight: 900; text-align: center; line-height: 10px; pointer-events: none;">2</div>
+        </div>
+      </div>
+
+      <!-- Viewer Zoom + 2-Point Map Overlay + Drawing Order Controls -->
+      <div style="padding: 8px 10px; border-top: 1px solid #262936; background: #131722; font-size: 11px;">
+        <div style="display: flex; gap: 5px; margin-bottom: 6px; align-items: center;">
+          <button type="button" class="icon-btn" onclick="zoomPaTiffViewer(1.25)">+</button>
+          <button type="button" class="icon-btn" onclick="zoomPaTiffViewer(0.8)">−</button>
+          <button type="button" class="icon-btn" onclick="fitPaTiffInViewer()">Fit</button>
+          <button type="button" id="paCalibrateBtn" class="icon-btn" style="flex: 1; border-color: #00f2ff; color: #00f2ff;" onclick="startPaTiffCalibration()">📍 Snap PA to Map (2-Point)</button>
+          <button type="button" id="paUndoCalBtn" class="icon-btn" style="display: none; border-color: #ffea00; color: #ffea00;" onclick="undoPaTiffCalibrationStep()" title="Undo last picked point">↩ Undo</button>
+        </div>
+
+        <!-- Drawing Order & Opacity Row -->
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;">
+          <label style="display: flex; align-items: center; gap: 4px; margin: 0; font-size: 11px;">
+            <input type="checkbox" id="paOverlayVisibleToggle" checked onchange="toggleActivePaOverlay(this.checked)"> Show
+          </label>
+          <select id="paDrawOrderSelect" onchange="setPaOverlayDrawOrder(this.value)" style="font-size: 10.5px; padding: 3px 5px; width: 148px;" title="Control whether PA plans draw below or above your survey lines">
+            <option value="below" selected>Layer: PA Below Survey</option>
+            <option value="above">Layer: PA Above Survey</option>
+            <option value="multiply">Layer: Above (Transparent Ink)</option>
+          </select>
+          <div style="display: flex; align-items: center; gap: 3px;">
+            <span style="font-size: 10px; color: #8a8d9b;">Op:</span>
+            <input type="range" id="paOverlayOpacitySlider" min="10" max="100" value="85" oninput="changeActivePaOpacity(this.value)" style="width: 68px;">
+          </div>
+        </div>
+
+        <!-- Quick PA Bearing/Distance vs Selected Map Line Audit -->
+        <div style="border-top: 1px solid #222634; padding-top: 6px;">
+          <div style="display: flex; gap: 4px; margin-bottom: 4px;">
+            <input type="text" id="paCheckBgInput" placeholder="PA Bg (e.g. 316.4730)" oninput="comparePaLineWithSurvey()" style="padding: 4px 6px; font-size: 11px;">
+            <input type="number" step="0.001" id="paCheckDistInput" placeholder="PA Dist (m)" oninput="comparePaLineWithSurvey()" style="padding: 4px 6px; font-size: 11px;">
+          </div>
+          <div id="paCheckDiffResult" style="font-size: 10.5px; color: #8a8d9b; line-height: 1.35;">
+            Click a line on map &amp; type PA bearing/dist to check difference.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Embedded Gemini Cadastral Assistant Drawer -->
+    <div id="geminiAssistantDrawer" style="display: none; position: absolute; top: 54px; right: 14px; width: 390px; max-width: 92vw; height: 500px; background: rgba(14, 18, 28, 0.97); border: 1px solid #2c354d; border-radius: 8px; z-index: 960; flex-direction: column; box-shadow: 0 14px 36px rgba(0,0,0,0.7); backdrop-filter: blur(10px);">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #242b3d; background: linear-gradient(90deg, #131b2e, #1a233a); border-radius: 8px 8px 0 0;">
+        <span style="font-weight: 800; font-size: 12px; color: #7dd3fc;">✨ GEMINI CADASTRAL CO-PILOT</span>
+        <div style="display: flex; gap: 5px;">
+          <button type="button" class="icon-btn" onclick="toggleGeminiSettingsBar()" title="Configure API Key & Model">🔑 Key</button>
+          <button type="button" class="icon-btn" onclick="clearGeminiChat()" title="Clear conversation">🧹</button>
+          <button type="button" class="icon-btn" onclick="toggleGeminiDrawer(false)">✕</button>
+        </div>
+      </div>
+
+      <!-- Collapsible API Key & Model Config Bar -->
+      <div id="geminiSettingsBar" style="display: none; padding: 8px 10px; background: #101522; border-bottom: 1px solid #242b3d; font-size: 11px;">
+        <label style="margin-bottom: 3px; color: #7dd3fc;">Gemini API Key (Stored Locally in Browser)</label>
+        <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..." style="margin-bottom: 6px; padding: 5px 7px; font-size: 11px;">
+        <div style="display: flex; gap: 5px; align-items: center;">
+          <select id="geminiModelSelect" style="flex: 1; padding: 4px 6px; font-size: 11px;">
+            <option value="gemini-3.5-flash-lite" selected>Gemini 3.5 Flash-Lite (Fast)</option>
+            <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Deep Reasoning)</option>
+          </select>
+          <button type="button" class="icon-btn" style="background: #0284c7; color: #fff; border-color: #0284c7;" onclick="saveGeminiSettings()">Save</button>
+        </div>
+      </div>
+
+      <!-- Quick One-Click JUPEM Diagnostic Prompts -->
+      <div style="display: flex; gap: 4px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid #1f2536; background: #111624;">
+        <button type="button" class="icon-btn" style="font-size: 10px; padding: 3px 6px;" onclick="sendQuickGeminiPrompt('Audit my loaded traverse circuits, misclosure ratios, and Star*Net LSA stats under KPUP Bil. 6/2009.')">🧭 Audit Traverse &amp; LSA</button>
+        <button type="button" class="icon-btn" style="font-size: 10px; padding: 3px 6px;" onclick="sendQuickGeminiPrompt('Explain the currently selected line, its observation code, and how PA vs NDCDB tolerances apply.')">📏 Inspect Selected Line</button>
+        <button type="button" class="icon-btn" style="font-size: 10px; padding: 3px 6px;" onclick="sendQuickGeminiPrompt('Read the bearings, distances, and lot details from my open Pelan Akui image and compare with my survey.')">📄 Read Open PA Plan</button>
+      </div>
+
+      <!-- Chat Message History -->
+      <div id="geminiChatFeed" style="flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="background: rgba(0, 242, 255, 0.08); border: 1px solid rgba(0, 242, 255, 0.25); border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #d8dce8; line-height: 1.45;">
+          <b>✨ Gemini Cadastral Co-Pilot Ready</b><br>
+          Ask anything about your loaded 16-ASCII survey, traverse misclosure, Star*Net LSA stats, KPUP Bil. 6/2009 tolerances, or open Pelan Akui (.TIFF/.PDF).
+        </div>
+      </div>
+
+      <!-- Prompt Input Footer -->
+      <div style="padding: 8px 10px; border-top: 1px solid #242b3d; background: #121726; border-radius: 0 0 8px 8px;">
+        <label id="geminiIncludePaWrap" style="display: none; align-items: center; gap: 5px; font-size: 10.5px; color: #ffea00; margin-bottom: 5px; cursor: pointer;">
+          <input type="checkbox" id="geminiIncludePaCheckbox" checked> Attach active Pelan Akui image to question
+        </label>
+        <div style="display: flex; gap: 5px;">
+          <input type="text" id="geminiPromptInput" placeholder="Ask Gemini about this survey or PA..." onkeydown="if(event.key==='Enter') submitGeminiPrompt()" style="flex: 1; padding: 6px 8px; font-size: 11.5px;">
+          <button type="button" class="icon-btn" style="background: #0284c7; color: #fff; border-color: #0284c7; padding: 0 10px;" onclick="submitGeminiPrompt()">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="map-legend" id="mapLegend">
+      <div class="legend-header" onclick="toggleLegendCollapse()" title="Click to expand/collapse legend">
+        <span>🗺️ SURVEY LEGEND</span>
+        <span id="legendCollapseIcon">▾</span>
+      </div>
+      <div class="legend-body" id="mapLegendBody">
+        <div class="legend-section">Observation Lines</div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-pa-red"></span>
+          <span>New Lot Boundary (Auto / Picked)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-cyan"></span>
+          <span>Traverse Loop (Pkt → Pkt)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-tie-dash"></span>
+          <span>Radiation / Tie Shot</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-green"></span>
+          <span>Subdivision Line (Code 13/23)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-amber-dash"></span>
+          <span>PO / Calc Line (Code 26/16/24)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-line leg-line-magenta"></span>
+          <span>Selected Line</span>
+        </div>
+
+        <div class="legend-section">Stations &amp; Marks</div>
+        <div class="legend-row">
+          <span class="leg-sym leg-sym-fix">▲</span>
+          <span>Datum Fix Point (FIX)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-sym leg-sym-bkl">○</span>
+          <span>Batu Konkrit Lama / BL / PpBL</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-sym leg-sym-bkb">●</span>
+          <span>Batu Konkrit Baru (BKB)</span>
+        </div>
+        <div class="legend-row">
+          <span class="leg-sym leg-sym-pkt">●</span>
+          <span>Traverse Piket (Pkt)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="instructions">Drag: Pan | Scroll: Zoom | Click Station or Line to Inspect | ESC: Clear</div>
+    <div class="canvas-copyright" id="canvasCopyright">Copyright © CPDG Johor</div>
+  </div>
+</div>
+
+<!-- Datum Configuration Modal -->
+<div class="modal-overlay" id="datumModal">
+  <div class="modal-box">
+    <h3 style="margin-bottom: 14px; font-size: 15px; color: #ffea00; font-weight: 800;">🔺 Configure Fix Coordinates</h3>
+    <input type="hidden" id="datumStnId">
+
+    <div class="form-group">
+      <label>Station ID</label>
+      <input type="text" id="datumStnDisplay" readonly style="opacity: 0.7;">
+    </div>
+
+    <div class="form-group">
+      <div class="inline-inputs">
+        <div>
+          <label>Fixed Easting (X)</label>
+          <input type="number" step="0.001" id="datumEastingInput">
+        </div>
+        <div>
+          <label>Fixed Northing (Y)</label>
+          <input type="number" step="0.001" id="datumNorthingInput">
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="primary-btn btn-datum" onclick="saveDatumCoordinates()">Save &amp; Shift Network</button>
+    <button type="button" class="primary-btn btn-secondary" onclick="closeDatumModal()" style="margin-top: 6px;">Cancel</button>
+  </div>
+</div>
+
+<!-- Modular Application Scripts (Loaded in Dependency Order) -->
+<script src="js/state.js"></script>
+<script src="js/crs.js"></script>
+<script src="js/parsers.js"></script>
+<script src="js/lots.js"></script>
+<script src="js/map.js"></script>
+<script src="js/cogo.js"></script>
+<script src="js/pa_tiff.js"></script>
+<script src="js/gemini_assistant.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
