@@ -83,6 +83,8 @@
       </div>
       <div class="inline-inputs" style="margin-bottom: 16px;">
         <button type="button" id="pickLotBtn" class="primary-btn btn-lot" onclick="togglePickLotMode()" style="margin-top: 0;">🎯 Pick Lot Stones Manually</button>
+        <button type="button" class="primary-btn" onclick="document.getElementById('crmZipInput').click()" style="margin-top: 0; background: #6d28d9; border-color: #8b5cf6;">🛰️ Load CRM .ZIP</button>
+        <input type="file" id="crmZipInput" accept=".zip,.crm,.crd" style="display: none;" onchange="handleCrmZipUpload(event)">
       </div>
 
       <div class="section-title">
@@ -672,6 +674,7 @@
 <script src="js/cogo.js"></script>
 <script src="js/pa_tiff.js"></script>
 <script src="js/gemini_assistant.js"></script>
+<script src="js/crm_parser.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

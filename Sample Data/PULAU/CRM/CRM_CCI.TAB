@@ -1,0 +1,111 @@
+!table
+!version 550
+!charset WindowsLatin1
+
+Definition Table
+  Type NATIVE Charset "WindowsLatin1"
+  Fields 99
+    FILENO Char (30) ;
+    STN_TYPE Char (1) ;
+    STONEID Char (30) ;
+    SERIAL Char (30) ;
+    NEGERI Char (2) ;
+    DAERAH Char (2) ;
+    MUKIM Char (2) ;
+    SEKSYEN Char (3) ;
+    WGS84XD Decimal (12, 0) ;
+    WGS84XM Decimal (12, 0) ;
+    WGS84XS Decimal (11, 5) ;
+    WGS84XDEC Decimal (17, 10) ;
+    WGS84YD Decimal (12, 0) ;
+    WGS84YM Decimal (12, 0) ;
+    WGS84YS Decimal (11, 5) ;
+    WGS84YDEC Decimal (17, 10) ;
+    WGS84ZDEC Decimal (17, 10) ;
+    WGS84_UPDATED Date ;
+    RSOX Decimal (19, 6) ;
+    RSOY Decimal (19, 6) ;
+    RSOZ Decimal (19, 6) ;
+    RSO_UPDATED Date ;
+    CSX Decimal (19, 6) ;
+    CSY Decimal (19, 6) ;
+    CSZ Decimal (19, 6) ;
+    CS_UPDATED Date ;
+    GDMX_2 Decimal (19, 6) ;
+    GDMY_2 Decimal (19, 6) ;
+    CSGDM2000Z Decimal (19, 6) ;
+    CSGDM2000_UPDATED Date ;
+    KERJA_SIAP_STDEAST Decimal (19, 6) ;
+    KERJA_SIAP_STDNORTH Decimal (19, 6) ;
+    KERJA_SIAP_STDERREAST Decimal (19, 6) ;
+    KERJA_SIAP_STDERRNORTH Decimal (19, 6) ;
+    KERJA_SIAP_REMARKS Char (100) ;
+    SDG_KERJA_WGS84XD Decimal (12, 0) ;
+    SDG_KERJA_WGS84XM Decimal (12, 0) ;
+    SDG_KERJA_WGS84XS Decimal (11, 5) ;
+    SDG_KERJA_WGS84XDEC Decimal (17, 10) ;
+    SDG_KERJA_WGS84YD Decimal (12, 0) ;
+    SDG_KERJA_WGS84YM Decimal (12, 0) ;
+    SDG_KERJA_WGS84YS Decimal (11, 5) ;
+    SDG_KERJA_WGS84YDEC Decimal (17, 10) ;
+    SDG_KERJA_WGS84ZDEC Decimal (17, 10) ;
+    SDG_KERJA_RSOX Decimal (19, 6) ;
+    SDG_KERJA_RSOY Decimal (19, 6) ;
+    SDG_KERJA_RSOZ Decimal (19, 6) ;
+    SDG_KERJA_CSX Decimal (19, 6) ;
+    SDG_KERJA_CSY Decimal (19, 6) ;
+    SDG_KERJA_CSZ Decimal (19, 6) ;
+    SDG_KERJA_CSGDM2000X Decimal (19, 6) ;
+    SDG_KERJA_CSGDM2000Y Decimal (19, 6) ;
+    SDG_KERJA_CSGDM2000Z Decimal (19, 6) ;
+    SDG_KERJA_UPDATED Date ;
+    SDG_KERJA_STDEAST Decimal (19, 6) ;
+    SDG_KERJA_STDNORTH Decimal (19, 6) ;
+    SDG_KERJA_STDERREAST Decimal (19, 6) ;
+    SDG_KERJA_STDERRNORTH Decimal (19, 6) ;
+    SDG_KERJA_REMARKS Char (50) ;
+    UTK_SEMAK_WGS84XD Decimal (12, 0) ;
+    UTK_SEMAK_WGS84XM Decimal (12, 0) ;
+    UTK_SEMAK_WGS84XS Decimal (11, 5) ;
+    UTK_SEMAK_WGS84XDEC Decimal (17, 10) ;
+    UTK_SEMAK_WGS84YD Decimal (12, 0) ;
+    UTK_SEMAK_WGS84YM Decimal (12, 0) ;
+    UTK_SEMAK_WGS84YS Decimal (11, 5) ;
+    UTK_SEMAK_WGS84YDEC Decimal (17, 10) ;
+    UTK_SEMAK_WGS84ZDEC Decimal (17, 10) ;
+    UTK_SEMAK_RSOX Decimal (19, 6) ;
+    UTK_SEMAK_RSOY Decimal (19, 6) ;
+    UTK_SEMAK_RSOZ Decimal (19, 6) ;
+    UTK_SEMAK_CSX Decimal (19, 6) ;
+    UTK_SEMAK_CSY Decimal (19, 6) ;
+    UTK_SEMAK_CSZ Decimal (19, 6) ;
+    UTK_SEMAK_CSGDM2000X Decimal (19, 6) ;
+    UTK_SEMAK_CSGDM2000Y Decimal (19, 6) ;
+    UTK_SEMAK_CSGDM2000Z Decimal (19, 6) ;
+    UTK_SEMAK_UPDATED Date ;
+    UTK_SEMAK_STDEAST Decimal (19, 6) ;
+    UTK_SEMAK_STDNORTH Decimal (19, 6) ;
+    UTK_SEMAK_STDERREAST Decimal (19, 6) ;
+    UTK_SEMAK_STDERRNORTH Decimal (19, 6) ;
+    UTK_SEMAK_REMARKS Char (50) ;
+    SURVEY_START Date ;
+    SURVEY_END Date ;
+    INSTSERIAL Char (20) ;
+    GPSANTSERIAL Char (20) ;
+    DATE_ASSIGN Date ;
+    CCIID Decimal (12, 0) ;
+    STATUSID Decimal (12, 0) ;
+    LLSID Char (32) ;
+    UPDATED Date ;
+    GPS_READY Char (1) ;
+    TIEUP_READY Char (1) ;
+    MI_PRINX Decimal (12, 0) ;
+    STATION_TYPE Char (10) ;
+    MARK_DESC Char (10) ;
+    STN_STATUS Char (2) ;
+    FASA Decimal (4, 0) ;
+begin_metadata
+"\IsReadOnly" = "FALSE"
+"\MapInfo" = ""
+"\MapInfo\TableID" = "e60babb7-1956-427f-b31f-f10d545f3752"
+end_metadata

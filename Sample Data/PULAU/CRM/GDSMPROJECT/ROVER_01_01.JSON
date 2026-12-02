@@ -1,0 +1,25 @@
+{
+  "StnId": 1,
+  "SetNum": 1,
+  "Coord": {
+    "lam": 1.7920106897628796,
+    "phi": 0.035811096949420314,
+    "eh": 9.6885307977184656
+  },
+  "Beg": "2025-04-09 09:18:20",
+  "End": "2025-04-09 09:33:42",
+  "AntReduct": {
+    "Method": "Bottom of Antenna Mount",
+    "KeyedInH": 2.0,
+    "Delta": 2.0649
+  },
+  "RTK": null,
+  "Equipment": {
+    "SnEquipment": "5508R00583",
+    "SnAntenna": "08R00583",
+    "Model": "Trimble R8s",
+    "FirmwareVer": "5.50"
+  },
+  "AppId": "GDSM Server (eCRM 2), ver 20181121.0",
+  "SessKey": "42Q80JLPRV#S8SOD#1NI"
+}

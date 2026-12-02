@@ -1,0 +1,33 @@
+{
+  "Hdr": {
+    "NegeriCode": "01",
+    "FileName": "PUJC",
+    "FileNo": "55_2025"
+  },
+  "Val": [
+    {
+      "StnSerNo": "J07896_1",
+      "StnId": 1,
+      "SetNum": [
+        1,
+        2,
+        3
+      ],
+      "Method": "Static",
+      "StnType": 6,
+      "MarkDesc": "PpBB"
+    },
+    {
+      "StnSerNo": "J07896_2",
+      "StnId": 2,
+      "SetNum": [
+        1,
+        2,
+        3
+      ],
+      "Method": "Static",
+      "StnType": 6,
+      "MarkDesc": "PpBB"
+    }
+  ]
+}
