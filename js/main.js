@@ -167,7 +167,6 @@ function updateLineLogDropdowns() {
 function updateTable() {
   var tbody = document.querySelector('#traverseTable tbody');
   if (!tbody) return;
-  tbody.innerHTML = '';
 
   var layerFilter = document.getElementById('filterLayerType') ? document.getElementById('filterLayerType').value : '';
   var fromFilter = document.getElementById('filterFromStn') ? document.getElementById('filterFromStn').value : '';
@@ -175,21 +174,29 @@ function updateTable() {
 
   document.getElementById('lineCountBadge').innerText = legs.length;
 
-  legs.forEach((leg, idx) => {
+  var rows = [];
+  var maxRender = 500;
+  for (var idx = 0; idx < legs.length; idx++) {
+    var leg = legs[idx];
     var lyr = leg.layer || 'traverse';
     if ((!layerFilter || lyr === layerFilter) && (!fromFilter || leg.from === fromFilter) && (!toFilter || leg.to === toFilter)) {
+      if (rows.length >= maxRender) {
+        rows.push(`<tr><td colspan="6" style="text-align:center; color:#ffea00; font-size:10.5px;">Showing first ${maxRender} of ${legs.length} lines — use From/To filters above to narrow results</td></tr>`);
+        break;
+      }
       var isSel = (idx === selectedLegIndex);
       var tagColor = lyr === 'lot' ? '#ff6b6b' : (lyr === 'traverse' ? '#00f2ff' : (lyr === 'po' ? '#ffaa00' : (lyr === 'subdiv' ? '#25d366' : '#8a8d9b')));
-      tbody.innerHTML += `<tr id="legRow_${idx}" class="${isSel ? 'selected-row' : ''}" onclick="selectLegRecord(${idx}, false)">
-        <td>${leg.from}</td>
-        <td>${leg.to}</td>
-        <td>${leg.dmsFormatted}</td>
-        <td>${leg.dist.toFixed(3)}</td>
-        <td>${leg.obsCode || '-'}</td>
-        <td style="font-weight:700; color:${tagColor}; text-transform:uppercase;">${lyr}</td>
-      </tr>`;
+      rows.push(`<tr id="legRow_${idx}" class="${isSel ? 'selected-row' : ''}" onclick="selectLegRecord(${idx}, false)">` +
+        `<td>${leg.from}</td>` +
+        `<td>${leg.to}</td>` +
+        `<td>${leg.dmsFormatted}</td>` +
+        `<td>${leg.dist.toFixed(3)}</td>` +
+        `<td>${leg.obsCode || '-'}</td>` +
+        `<td style="font-weight:700; color:${tagColor}; text-transform:uppercase;">${lyr}</td>` +
+        `</tr>`);
     }
-  });
+  }
+  tbody.innerHTML = rows.join('');
 }
 
 function updateTableHighlight() {
@@ -201,24 +208,32 @@ function updateTableHighlight() {
 function updateStnTable() {
   var tbody = document.querySelector('#stnTable tbody');
   if (!tbody) return;
-  tbody.innerHTML = '';
 
   var filter = document.getElementById('stnSearchFilter') ? document.getElementById('stnSearchFilter').value.trim().toLowerCase() : '';
   document.getElementById('stnCountBadge').innerText = points.length;
 
-  points.forEach(pt => {
+  var datumSet = new Set(datumPoints);
+  var rows = [];
+  var maxRender = 500;
+  for (var i = 0; i < points.length; i++) {
+    var pt = points[i];
     var markStr = (pt.markType || 'STN').toLowerCase();
     if (!filter || pt.id.toLowerCase().includes(filter) || markStr.includes(filter)) {
-      var isFix = datumPoints.includes(pt.id);
-      tbody.innerHTML += `<tr onclick="openDatumModal('${pt.id}')">
-        <td style="font-weight:bold; color:${isFix ? '#ffea00' : '#ffffff'};">${pt.id}</td>
-        <td>${pt.markType || 'STN'}</td>
-        <td>${pt.e.toFixed(3)}</td>
-        <td>${pt.n.toFixed(3)}</td>
-        <td>${isFix ? '🔺 FIX' : '—'}</td>
-      </tr>`;
+      if (rows.length >= maxRender) {
+        rows.push(`<tr><td colspan="5" style="text-align:center; color:#ffea00; font-size:10.5px;">Showing first ${maxRender} of ${points.length} stations — type in search box above to filter</td></tr>`);
+        break;
+      }
+      var isFix = datumSet.has(pt.id);
+      rows.push(`<tr onclick="openDatumModal('${pt.id}')">` +
+        `<td style="font-weight:bold; color:${isFix ? '#ffea00' : '#ffffff'};">${pt.id}</td>` +
+        `<td>${pt.markType || 'STN'}</td>` +
+        `<td>${pt.e.toFixed(3)}</td>` +
+        `<td>${pt.n.toFixed(3)}</td>` +
+        `<td>${isFix ? '🔺 FIX' : '—'}</td>` +
+        `</tr>`);
     }
-  });
+  }
+  tbody.innerHTML = rows.join('');
 }
 
 function setupKeyboardListeners() {

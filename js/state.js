@@ -25,12 +25,23 @@ var lotMetaMap = {};        // { upi: { area, centroidE, centroidN } }
 var snSummaryInfo = null;   // { stations, observations, redundant, errorFactor, chiSquareOk }
 var activeJobNumber = '';
 
+/* Segregated Base NDCDB Block State (Star*Net .DAT / .PTS) */
+var blockState = {
+  fileName: '',
+  rawDatText: '',
+  points: [],
+  legs: [],
+  datumPoints: [],
+  pointsById: {}
+};
+
 /* Leaflet Map & Layer Groups */
 var map = null;
 var activeTileLayer = null;
 var currentBasemap = 'none';
 var basemapAlpha = 0.85;
 
+var ndcdbBlockLayer = null;
 var lotPolygonsLayer = null;
 var surveyLinesLayer = null;
 var lineLabelsLayer = null;
@@ -77,6 +88,20 @@ function resetJobState() {
 
   highlightedCircuitEdges = new Set();
   highlightedCircuitLabel = '';
+}
+
+function resetBlockState() {
+  blockState = {
+    fileName: '',
+    rawDatText: '',
+    points: [],
+    legs: [],
+    datumPoints: [],
+    pointsById: {}
+  };
+  if (ndcdbBlockLayer) ndcdbBlockLayer.clearLayers();
+  var blockBox = document.getElementById('blockSummaryBox');
+  if (blockBox) blockBox.innerText = 'No NDCDB block .DAT loaded.';
 }
 
 /* ==========================================================================

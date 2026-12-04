@@ -48,10 +48,10 @@
          TAB 1: UPLOAD SURVEY DATA & DATUM FIX
          =================================================================== -->
     <div id="tab-upload" class="tab-content">
-      <div class="section-title">1A. Upload Fieldbook / eKadaster Package</div>
+      <div class="section-title">1A. Upload 16-ASCII Survey Package</div>
       <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
-        <div class="drop-zone-title">📁 Choose or Drag &amp; Drop File(s)</div>
-        <div class="drop-zone-desc">Supports 16-ASCII (.ZIP), .FBK, .TPS, .COR, .LOT, Star*Net (.DAT/.PTS), or CSV</div>
+        <div class="drop-zone-title">📁 Choose or Drag &amp; Drop 16-ASCII File(s)</div>
+        <div class="drop-zone-desc">Supports 16-ASCII (.ZIP), .FBK, .TPS, .COR, .LOT, or CSV</div>
         <input type="file" id="fileInput" multiple style="display: none;" onchange="handleFileSelect(event)">
       </div>
 
@@ -63,17 +63,17 @@
           <option value="eqc_all">All Observations (Excl. Baseline 22 &amp; Zero-Bg)</option>
         </select>
         <div id="importSummaryBox" style="font-size: 11px; color: #8a8d9b; margin-top: 6px; line-height: 1.4;">
-          Ready to import 16-ASCII .ZIP, .FBK, .TPS, .COR, .DAT, or .CSV files.
+          Ready to import 16-ASCII .ZIP, .FBK, .TPS, .COR, or .CSV files.
         </div>
       </div>
 
       <div class="form-group" style="margin-bottom: 10px;">
         <label>Or Paste Raw File Content:</label>
-        <textarea id="importPasteArea" style="min-height: 95px;" placeholder="Paste .FBK, .TPS, Star*Net .DAT, or KDE .TXT content here..."></textarea>
+        <textarea id="importPasteArea" style="min-height: 95px;" placeholder="Paste .FBK, .TPS, or KDE .TXT content here..."></textarea>
       </div>
 
       <label class="toggle-item" style="margin-bottom: 8px; font-size: 12px;">
-        <span>Clear previous job before importing</span>
+        <span>Clear previous 16-ASCII job before importing</span>
         <input type="checkbox" id="clearBeforeImportToggle" checked>
       </label>
 
@@ -81,10 +81,27 @@
         <button type="button" class="primary-btn" onclick="parseAndImportData()" style="margin-top: 0;">⚡ Process Data</button>
         <button type="button" class="primary-btn btn-danger" onclick="clearAllJobData()" style="margin-top: 0; width: 42%;">🗑️ Reset</button>
       </div>
-      <div class="inline-inputs" style="margin-bottom: 16px;">
+      <div class="inline-inputs" style="margin-bottom: 12px;">
         <button type="button" id="pickLotBtn" class="primary-btn btn-lot" onclick="togglePickLotMode()" style="margin-top: 0;">🎯 Pick Lot Stones Manually</button>
         <button type="button" class="primary-btn" onclick="document.getElementById('crmZipInput').click()" style="margin-top: 0; background: #6d28d9; border-color: #8b5cf6;">🛰️ Load CRM .ZIP</button>
         <input type="file" id="crmZipInput" accept=".zip,.crm,.crd" style="display: none;" onchange="handleCrmZipUpload(event)">
+      </div>
+
+      <!-- Segregated Base Star*Net NDCDB Block (.DAT) Panel -->
+      <div class="card-panel" style="padding: 10px 12px; margin-bottom: 14px; border-color: #3b2f1e;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px;">
+          <label style="margin:0; color:#f59e0b;">Base Star*Net NDCDB Block (.DAT)</label>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="icon-btn" style="border-color:#f59e0b; color:#f59e0b;" onclick="document.getElementById('blockDatInput').click()">🧱 Load .DAT</button>
+            <button type="button" class="icon-btn" style="border-color:#00f2ff; color:#00f2ff;" onclick="runBlockLeastSquares()">⚖️ Adjust Block</button>
+            <button type="button" class="icon-btn" style="color:#ff5566;" onclick="resetBlockState(); clearBlockLsaResults(); renderMapLayers();" title="Clear Block Layer">✕</button>
+          </div>
+          <input type="file" id="blockDatInput" accept=".dat,.pts" style="display:none;" onchange="handleBlockDatUpload(event)">
+        </div>
+        <div id="blockSummaryBox" style="font-size: 11px; color: #8a8d9b; line-height: 1.4;">
+          No NDCDB block .DAT loaded.
+        </div>
+        <div id="blockLsaSummaryBox" style="font-size: 11px; color: #cbd5e1; line-height: 1.4;"></div>
       </div>
 
       <div class="section-title">
@@ -343,6 +360,10 @@
         <div class="dropdown-menu" id="viewDropdownMenu" style="min-width: 245px;">
           <div class="dropdown-header">Line Layers</div>
           <label class="toggle-item">
+            <span>🧱 Base NDCDB Block (.DAT)</span>
+            <input type="checkbox" id="showBlockLayerToggle" checked onchange="renderMapLayers()">
+          </label>
+          <label class="toggle-item">
             <span>🔴 New Lot Boundary (PA Red)</span>
             <input type="checkbox" id="showLotLayerToggle" checked onchange="renderMapLayers()">
           </label>
@@ -463,7 +484,6 @@
         <input type="file" id="paTiffFileInput" accept=".tif,.tiff,.pdf,.png,.jpg,.jpeg" multiple style="display: none;" onchange="handlePaTiffFileSelect(event)">
       </div>
 
-      <!-- Active Plan Selector Bar -->
       <div style="display: flex; gap: 5px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #222634; background: #10131c;">
         <select id="paPlanSelector" onchange="selectActivePaPlan(this.value)" style="flex: 1; font-size: 11px; padding: 4px 6px;">
           <option value="">-- No PA Plans Loaded --</option>
@@ -475,7 +495,6 @@
         Click <b>➕ Add PA(s)</b> to load one or multiple signed Pelan Akui (.TIFF / .PDF).
       </div>
 
-      <!-- Pan/Zoom Image Viewport -->
       <div id="paTiffViewport" style="position: relative; flex: 1; overflow: hidden; background: #0a0c12; cursor: grab;">
         <div id="paTiffEmptyState" onclick="document.getElementById('paTiffFileInput').click()" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #8a8d9b; font-size: 12px; cursor: pointer; text-align: center; padding: 20px;">
           <div style="font-size: 26px; margin-bottom: 6px;">🗺️</div>
@@ -489,7 +508,6 @@
         </div>
       </div>
 
-      <!-- Viewer Zoom + 2-Point Map Overlay + Drawing Order Controls -->
       <div style="padding: 8px 10px; border-top: 1px solid #262936; background: #131722; font-size: 11px;">
         <div style="display: flex; gap: 5px; margin-bottom: 6px; align-items: center;">
           <button type="button" class="icon-btn" onclick="zoomPaTiffViewer(1.25)">+</button>
@@ -499,7 +517,6 @@
           <button type="button" id="paUndoCalBtn" class="icon-btn" style="display: none; border-color: #ffea00; color: #ffea00;" onclick="undoPaTiffCalibrationStep()" title="Undo last picked point">↩ Undo</button>
         </div>
 
-        <!-- Drawing Order & Opacity Row -->
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;">
           <label style="display: flex; align-items: center; gap: 4px; margin: 0; font-size: 11px;">
             <input type="checkbox" id="paOverlayVisibleToggle" checked onchange="toggleActivePaOverlay(this.checked)"> Show
@@ -515,7 +532,6 @@
           </div>
         </div>
 
-        <!-- Quick PA Bearing/Distance vs Selected Map Line Audit -->
         <div style="border-top: 1px solid #222634; padding-top: 6px;">
           <div style="display: flex; gap: 4px; margin-bottom: 4px;">
             <input type="text" id="paCheckBgInput" placeholder="PA Bg (e.g. 316.4730)" oninput="comparePaLineWithSurvey()" style="padding: 4px 6px; font-size: 11px;">
@@ -539,7 +555,6 @@
         </div>
       </div>
 
-      <!-- Collapsible API Key & Model Config Bar -->
       <div id="geminiSettingsBar" style="display: none; padding: 8px 10px; background: #101522; border-bottom: 1px solid #242b3d; font-size: 11px;">
         <label style="margin-bottom: 3px; color: #7dd3fc;">Gemini API Key (Stored Locally in Browser)</label>
         <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..." style="margin-bottom: 6px; padding: 5px 7px; font-size: 11px;">
@@ -552,14 +567,12 @@
         </div>
       </div>
 
-      <!-- Quick One-Click JUPEM Diagnostic Prompts -->
       <div style="display: flex; gap: 4px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid #1f2536; background: #111624;">
         <button type="button" class="icon-btn" style="font-size: 10px; padding: 3px 6px;" onclick="sendQuickGeminiPrompt('Audit my loaded traverse circuits, misclosure ratios, and Star*Net LSA stats under KPUP Bil. 6/2009.')">🧭 Audit Traverse &amp; LSA</button>
         <button type="button" class="icon-btn" style="font-size: 10px; padding: 3px 6px;" onclick="sendQuickGeminiPrompt('Explain the currently selected line, its observation code, and how PA vs NDCDB tolerances apply.')">📏 Inspect Selected Line</button>
         <button type="button" class="icon-btn" style="font-size: 10px; padding: 3px 6px;" onclick="sendQuickGeminiPrompt('Read the bearings, distances, and lot details from my open Pelan Akui image and compare with my survey.')">📄 Read Open PA Plan</button>
       </div>
 
-      <!-- Chat Message History -->
       <div id="geminiChatFeed" style="flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
         <div style="background: rgba(0, 242, 255, 0.08); border: 1px solid rgba(0, 242, 255, 0.25); border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #d8dce8; line-height: 1.45;">
           <b>✨ Gemini Cadastral Co-Pilot Ready</b><br>
@@ -567,7 +580,6 @@
         </div>
       </div>
 
-      <!-- Prompt Input Footer -->
       <div style="padding: 8px 10px; border-top: 1px solid #242b3d; background: #121726; border-radius: 0 0 8px 8px;">
         <label id="geminiIncludePaWrap" style="display: none; align-items: center; gap: 5px; font-size: 10.5px; color: #ffea00; margin-bottom: 5px; cursor: pointer;">
           <input type="checkbox" id="geminiIncludePaCheckbox" checked> Attach active Pelan Akui image to question
@@ -586,6 +598,10 @@
       </div>
       <div class="legend-body" id="mapLegendBody">
         <div class="legend-section">Observation Lines</div>
+        <div class="legend-row">
+          <span class="leg-line" style="background:#b45309;"></span>
+          <span>Base NDCDB Block (.DAT)</span>
+        </div>
         <div class="legend-row">
           <span class="leg-line leg-line-pa-red"></span>
           <span>New Lot Boundary (Auto / Picked)</span>
@@ -627,6 +643,34 @@
         <div class="legend-row">
           <span class="leg-sym leg-sym-pkt">●</span>
           <span>Traverse Piket (Pkt)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating 2D Least Squares Adjustment Legend (Auto-Shown on Block LSA) -->
+    <div id="lsaMapLegend" style="display: none; position: absolute; bottom: 28px; right: 265px; width: 230px; background: rgba(14, 18, 28, 0.94); border: 1px solid #2e364f; border-radius: 6px; z-index: 900; font-family: sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.65); backdrop-filter: blur(6px);">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #141824; border-bottom: 1px solid #242a3b; border-radius: 6px 6px 0 0; font-size: 10.5px; font-weight: 800; color: #00f2ff;">
+        <span>⚖️ BLOCK LSA LEGEND</span>
+        <button type="button" onclick="document.getElementById('lsaMapLegend').style.display='none'" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:11px; padding:0;">✕</button>
+      </div>
+      <div style="padding: 8px 10px; font-size: 11px; color: #e2e8f0; display: flex; flex-direction: column; gap: 6px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="display:inline-block; width:22px; height:3px; background:#38bdf8; border-radius:2px;"></span>
+          <span>Node Shift Vector (<b>250×</b>, ≥2 mm)</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="display:inline-block; width:22px; height:3px; background:#ff2a55; border-radius:2px;"></span>
+          <span>Blunder / High Residual (<b>&gt; 3.5σ</b>)</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="display:inline-block; width:22px; height:3px; background:#ffea00; border-radius:2px;"></span>
+          <span>Warning Residual (<b>2.5σ – 3.5σ</b>)</span>
+        </div>
+        <div style="border-top: 1px solid #242a3b; padding-top: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #94a3b8;">
+          <span>Click any vector/line to inspect</span>
+          <label style="display:flex; align-items:center; gap:3px; cursor:pointer; color:#cbd5e1; margin:0;">
+            <input type="checkbox" id="toggleBlockLsaOverlay" checked onchange="if(blockLsaLayer){ if(this.checked) blockLsaLayer.addTo(map); else map.removeLayer(blockLsaLayer); }"> Show
+          </label>
         </div>
       </div>
     </div>
@@ -675,6 +719,7 @@
 <script src="js/pa_tiff.js"></script>
 <script src="js/gemini_assistant.js"></script>
 <script src="js/crm_parser.js"></script>
+<script src="js/lsa_solver.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

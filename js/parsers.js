@@ -1,5 +1,6 @@
 /**
  * js/parsers.js — High-Speed 16-ASCII (.ZIP), .FBK, .TPS, .COR/.COO, .LOT/.BDY & Star*Net Parsers
+ * Segregates Base NDCDB Block (.DAT) into blockState while keeping 16-ASCII survey data in points[]/legs[].
  * Copyright © CPDG Johor
  */
 
@@ -295,6 +296,52 @@ function parseBdyFileText(text) {
 }
 
 /* ==========================================================================
+   LIVE PROGRESS MODAL & UI YIELD HELPERS
+   ========================================================================== */
+
+function updateImportProgressModal(show, stageTitle, processed, total, subDetail) {
+  var modal = document.getElementById('importProgressOverlay');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'importProgressOverlay';
+    modal.style.cssText =
+      'position:fixed; inset:0; background:rgba(8,10,16,0.78); z-index:9999; ' +
+      'display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px);';
+    modal.innerHTML =
+      '<div style="background:#141824; border:1px solid #00f2ff; border-radius:8px; padding:18px 22px; width:360px; max-width:90vw; box-shadow:0 12px 36px rgba(0,0,0,0.75); font-family:sans-serif; color:#fff;">' +
+      '  <div id="impProgTitle" style="font-weight:800; font-size:13px; color:#00f2ff; margin-bottom:8px;">⏳ Processing Survey Data...</div>' +
+      '  <div style="background:#0a0c12; border:1px solid #262b3d; border-radius:4px; height:12px; overflow:hidden; margin-bottom:8px;">' +
+      '    <div id="impProgBar" style="height:100%; width:0%; background:linear-gradient(90deg,#0284c7,#00f2ff); transition:width 0.08s;"></div>' +
+      '  </div>' +
+      '  <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#e2e8f0; margin-bottom:4px;">' +
+      '    <span id="impProgCounts">Read: 0 / 0</span>' +
+      '    <span id="impProgRemain" style="color:#ffea00;">Remaining: 0</span>' +
+      '  </div>' +
+      '  <div id="impProgDetail" style="font-size:10.5px; color:#94a3b8;">Preparing...</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+  }
+
+  if (!show) {
+    modal.style.display = 'none';
+    return;
+  }
+
+  modal.style.display = 'flex';
+  var pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
+  var rem = Math.max(0, total - processed);
+  document.getElementById('impProgTitle').innerText = stageTitle || '⏳ Processing...';
+  document.getElementById('impProgBar').style.width = pct + '%';
+  document.getElementById('impProgCounts').innerText = `Read: ${processed.toLocaleString()} / ${total.toLocaleString()} (${pct}%)`;
+  document.getElementById('impProgRemain').innerText = `Remaining: ${rem.toLocaleString()}`;
+  document.getElementById('impProgDetail').innerText = subDetail || '';
+}
+
+function yieldToUiFrame() {
+  return new Promise(function(resolve) { setTimeout(resolve, 16); });
+}
+
+/* ==========================================================================
    DRAG & DROP + MULTI-FILE / 16-ASCII .ZIP UNPACKER
    ========================================================================== */
 
@@ -324,12 +371,19 @@ function handleFileSelect(e) {
 }
 
 function processMultipleFiles(fileList) {
-  showToast("Reading & unpacking survey package...", "info");
+  // If user drops a standalone Star*Net block .DAT file directly, route to segregated blockState
+  if (fileList.length === 1 && fileList[0].name.toLowerCase().endsWith('.dat')) {
+    loadStarNetBlockFile(fileList[0]);
+    return;
+  }
+
+  updateImportProgressModal(true, '📦 Unpacking 16-ASCII Package...', 0, fileList.length, `Reading ${fileList[0].name}...`);
 
   var unpackPromises = fileList.map(file => {
     var ext = file.name.split('.').pop().toUpperCase();
     if (ext === 'ZIP') {
       if (typeof JSZip === 'undefined') {
+        updateImportProgressModal(false);
         showToast("JSZip library not loaded—cannot extract .ZIP offline.", "error");
         return Promise.resolve([]);
       }
@@ -361,6 +415,7 @@ function processMultipleFiles(fileList) {
   Promise.all(unpackPromises).then(nested => {
     var allEntries = nested.flat().filter(e => e && e.text && e.text.trim());
     if (allEntries.length === 0) {
+      updateImportProgressModal(false);
       showToast("No supported survey files found in upload.", "warning");
       return;
     }
@@ -402,7 +457,6 @@ function processMultipleFiles(fileList) {
 
     var combinedText = obsChunks.map(c => c.text.trim()).join("\n\n");
     var pasteArea = document.getElementById('importPasteArea');
-    // Only populate textarea if payload is under 120 KB to prevent DOM layout freeze on 200+ lot jobs
     if (combinedText.length <= 120000) {
       if (clearToggle && clearToggle.checked) {
         pasteArea.value = combinedText;
@@ -417,6 +471,7 @@ function processMultipleFiles(fileList) {
 
     parseAndImportData(true, bdyLotsCollected, combinedText);
   }).catch(err => {
+    updateImportProgressModal(false);
     console.error("Archive/file load error:", err);
     var msg = (err && err.message) ? err.message : String(err);
     showToast(`Import error: ${msg}`, "error");
@@ -424,14 +479,15 @@ function processMultipleFiles(fileList) {
 }
 
 /* ==========================================================================
-   CORE OBSERVATION & NETWORK IMPORT PIPELINE (O(1) INDEXED)
+   CORE 16-ASCII OBSERVATION & NETWORK IMPORT PIPELINE
    ========================================================================== */
 
-function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
+async function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
   var rawText = (typeof directRawText === 'string') ? directRawText : document.getElementById('importPasteArea').value;
   var hasAdjCoords = Object.keys(adjustedCoordsMap).length > 0;
 
-  if ((!rawText || !rawText.trim() || rawText.startsWith('[Large eKadaster Package')) && !hasAdjCoords && tpsLots.length === 0) {
+  if ((!rawText || !rawText.trim() || rawText.startsWith('[Large ')) && !hasAdjCoords && tpsLots.length === 0) {
+    updateImportProgressModal(false);
     showToast("Please choose a file or paste data first!", "warning");
     return;
   }
@@ -451,6 +507,10 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
   }
 
   var lines = (rawText || '').split(/\r?\n/);
+  var totalLines = lines.length;
+  updateImportProgressModal(true, '📄 Step 1/4: Reading 16-ASCII Lines...', 0, totalLines, 'Scanning file records...');
+  await yieldToUiFrame();
+
   var parsedTps = parseTpsBlocks(lines);
   if (parsedTps.circuits.length > 0) tpsCircuits = parsedTps.circuits;
   if (parsedTps.lots.length > 0) tpsLots = parsedTps.lots;
@@ -493,7 +553,7 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
   } else {
     var fallbackCoords = [];
     var seenDatPairs = new Set();
-    for (var li = 0; li < lines.length; li++) {
+    for (var li = 0; li < totalLines; li++) {
       var trimmed = lines[li].trim();
       if (!trimmed || trimmed.startsWith('#')) continue;
 
@@ -552,11 +612,11 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
   }
 
   if (bRecords.length === 0 && fixPoints.length === 0 && tpsControlPts.length === 0 && tpsLots.length === 0 && !hasAdjCoords) {
+    updateImportProgressModal(false);
     showToast("No valid survey observations found in file.", "warning");
     return;
   }
 
-  // Build O(1) Station Map
   var pointsById = {};
   for (var pi = 0; pi < points.length; pi++) {
     pointsById[points[pi].id] = points[pi];
@@ -589,7 +649,6 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
     document.getElementById('initialStn').value = initId;
   }
 
-  // Index dRecords in O(1) for non-FBK pairing
   var dRecMap = {};
   if (!isFbkDetected) {
     for (var di = 0; di < dRecords.length; di++) {
@@ -612,35 +671,44 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
     if (dRec) pairedRecords.push({ bRec: bRec, dRec: dRec });
   }
 
+  updateImportProgressModal(true, '🧭 Step 2/4: Computing Survey Coordinates...', 0, pairedRecords.length, 'Propagating coordinates...');
+  await yieldToUiFrame();
+
+  var adjByStn = {};
+  for (var pri = 0; pri < pairedRecords.length; pri++) {
+    var pr = pairedRecords[pri];
+    var u = pr.bRec.from, v = pr.bRec.to;
+    if (!adjByStn[u]) adjByStn[u] = [];
+    if (!adjByStn[v]) adjByStn[v] = [];
+    adjByStn[u].push(pri);
+    adjByStn[v].push(pri);
+  }
+
   var existingLegKeys = new Set();
   for (var eli = 0; eli < legs.length; eli++) {
     var el = legs[eli];
     existingLegKeys.add(el.from < el.to ? `${el.from}<->${el.to}` : `${el.to}<->${el.from}`);
   }
 
-  var remaining = pairedRecords;
-  var pass = 0;
-  var addedInPass = true;
+  var bfsQueue = points.map(function(p) { return p.id; });
+  var qHead = 0;
+  var visitedPairs = new Uint8Array(pairedRecords.length);
 
-  while (remaining.length > 0 && addedInPass && pass < 50) {
-    pass++;
-    addedInPass = false;
-    var nextRemaining = [];
+  while (qHead < bfsQueue.length) {
+    var currId = bfsQueue[qHead++];
+    var currPt = pointsById[currId];
+    var inc = adjByStn[currId];
+    if (!currPt || !inc) continue;
 
-    for (var i = 0; i < remaining.length; i++) {
-      var bRec = remaining[i].bRec;
-      var dRec = remaining[i].dRec;
+    for (var ii = 0; ii < inc.length; ii++) {
+      var pairIdx = inc[ii];
+      if (visitedPairs[pairIdx]) continue;
+      visitedPairs[pairIdx] = 1;
+
+      var bRec = pairedRecords[pairIdx].bRec;
+      var dRec = pairedRecords[pairIdx].dRec;
       var edgeKey = bRec.from < bRec.to ? `${bRec.from}<->${bRec.to}` : `${bRec.to}<->${bRec.from}`;
-
       if (existingLegKeys.has(edgeKey)) continue;
-
-      var startPt = pointsById[bRec.from];
-      var targetPt = pointsById[bRec.to];
-
-      if (!startPt && !targetPt) {
-        nextRemaining.push(remaining[i]);
-        continue;
-      }
 
       var dmsParts = bRec.dmsStr.split(/[-°'"]/);
       var deg = parseInt(dmsParts[0] || '0', 10);
@@ -651,28 +719,28 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
       var dE = dRec.dist * Math.sin(rad);
       var dN = dRec.dist * Math.cos(rad);
 
+      var startPt = pointsById[bRec.from];
+      var targetPt = pointsById[bRec.to];
+
       if (startPt) {
         if (bRec.fromType && !startPt.markType) startPt.markType = bRec.fromType;
         if (!targetPt) {
           targetPt = { id: bRec.to, e: startPt.e + dE, n: startPt.n + dN, markType: bRec.toType || stnMarkTypes[bRec.to] || 'STN' };
           points.push(targetPt);
           pointsById[bRec.to] = targetPt;
+          bfsQueue.push(bRec.to);
         } else if (bRec.toType && !targetPt.markType) {
           targetPt.markType = bRec.toType;
         }
-        legs.push({
-          from: bRec.from, to: bRec.to, deg: deg, min: min, sec: sec,
-          dmsFormatted: `${deg}-${pad(min)}-${pad(sec)}`,
-          dist: dRec.dist, obsCode: bRec.obsCode || '', layer: bRec.layer || 'traverse',
-          p1: startPt, p2: targetPt
-        });
-        existingLegKeys.add(edgeKey);
-        addedInPass = true;
-      } else {
+      } else if (targetPt) {
         if (bRec.toType && !targetPt.markType) targetPt.markType = bRec.toType;
         startPt = { id: bRec.from, e: targetPt.e - dE, n: targetPt.n - dN, markType: bRec.fromType || stnMarkTypes[bRec.from] || 'STN' };
         points.push(startPt);
         pointsById[bRec.from] = startPt;
+        bfsQueue.push(bRec.from);
+      }
+
+      if (startPt && targetPt) {
         legs.push({
           from: bRec.from, to: bRec.to, deg: deg, min: min, sec: sec,
           dmsFormatted: `${deg}-${pad(min)}-${pad(sec)}`,
@@ -680,13 +748,15 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
           p1: startPt, p2: targetPt
         });
         existingLegKeys.add(edgeKey);
-        addedInPass = true;
       }
     }
-    remaining = nextRemaining;
   }
 
-  // Classify .DAT degree-1 radiation ties vs closed traverse loop
+  var remaining = [];
+  for (var ri = 0; ri < pairedRecords.length; ri++) {
+    if (!visitedPairs[ri]) remaining.push(pairedRecords[ri]);
+  }
+
   if (!isFbkDetected && legs.length > 0) {
     var degMap = {};
     for (var dmi = 0; dmi < legs.length; dmi++) {
@@ -713,7 +783,6 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
     }
   }
 
-  // Apply KPUP .TPS Control Coordinates (K blocks) to anchor the survey onto exact Cassini-Soldner grid
   if (tpsControlPts.length > 0) {
     var anchor = tpsControlPts[0];
     var existingAnchor = pointsById[anchor.id];
@@ -739,7 +808,6 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
     if (document.getElementById('datumN')) document.getElementById('datumN').value = anchor.n.toFixed(3);
   }
 
-  // Override with final adjusted coordinates from .COR or Star*Net .PTS if present in bundle
   var coordSnapSource = '';
   var adjIds = Object.keys(adjustedCoordsMap);
   if (adjIds.length > 0) {
@@ -769,7 +837,6 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
     }
   }
 
-  // Tag primary traverse legs from .TPS T-circuits if present
   if (tpsCircuits.length > 0) {
     var travEdgeSet = new Set();
     tpsCircuits.forEach(tc => {
@@ -787,8 +854,16 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
     }
   }
 
-  // Reconstruct lot polygons (.TPS L-blocks / .BDY or heuristic fallback)
   var detectedLots = autoBuildLotFromSurvey();
+
+  updateImportProgressModal(
+    true,
+    '📋 Step 3/4: Updating Verification Logs...',
+    legs.length,
+    legs.length,
+    `Indexing ${legs.length.toLocaleString()} lines & ${points.length.toLocaleString()} stations...`
+  );
+  await yieldToUiFrame();
 
   var summaryEl = document.getElementById('importSummaryBox');
   if (summaryEl) {
@@ -816,7 +891,242 @@ function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawText) {
   updateLineLogDropdowns();
   updateTable();
   updateStnTable();
+
+  updateImportProgressModal(
+    true,
+    '🗺️ Step 4/4: Plotting Map Canvas...',
+    points.length,
+    points.length,
+    `Rendering ${legs.length.toLocaleString()} survey lines & ${points.length.toLocaleString()} stations...`
+  );
+  await yieldToUiFrame();
+
   renderMapLayers();
   zoomExtents();
-  showToast(`Plotted ${legs.length} lines across ${points.length} stations (${detectedLots.length} lots).`, "success");
+
+  updateImportProgressModal(false);
+  showToast(`Plotted ${legs.length} survey lines across ${points.length} stations (${detectedLots.length} lots).`, "success");
+}
+
+/* ==========================================================================
+   SEGREGATED STAR*NET NDCDB BLOCK (.DAT) LOADER -> blockState
+   ========================================================================== */
+
+function handleBlockDatUpload(e) {
+  if (!e || !e.target || !e.target.files || e.target.files.length === 0) return;
+  var file = e.target.files[0];
+  e.target.value = '';
+  loadStarNetBlockFile(file);
+}
+
+async function loadStarNetBlockFile(file) {
+  if (!file) return;
+  updateImportProgressModal(true, '🧱 Loading NDCDB Block .DAT...', 0, 100, `Reading ${file.name}...`);
+  await yieldToUiFrame();
+
+  try {
+    var text = await file.text();
+    var lines = text.split(/\r?\n/);
+    var totalLines = lines.length;
+
+    var bRecords = [];
+    var dRecords = [];
+    var bearingOnly = [];
+    var fixPoints = [];
+    var fixIdsSet = new Set();
+    var stnMarkTypes = {};
+    var fallbackCoords = [];
+    var seenPairs = new Set();
+
+    for (var li = 0; li < totalLines; li++) {
+      if (li > 0 && li % 1500 === 0) {
+        updateImportProgressModal(true, '🧱 Parsing Block .DAT...', li, totalLines, `Read ${bRecords.length.toLocaleString()} block bearings`);
+        await yieldToUiFrame();
+      }
+      var trimmed = lines[li].trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+
+      var parts = trimmed.split(/\s+/);
+      var code = parts[0].toUpperCase();
+
+      if (code === 'C' && parts.length >= 4) {
+        var stnId = parts[1];
+        var eVal = parseFloat(parts[2]);
+        var nVal = parseFloat(parts[3]);
+        var isFixed = ((parts[4] || '!') === '!' && (parts[5] || '!') === '!');
+        var tagMatch = trimmed.match(/#(FS|ADJ|GNSS)\b/i);
+        var cTag = tagMatch ? tagMatch[1].toUpperCase() : 'BKL';
+
+        if (isFinite(eVal) && isFinite(nVal)) {
+          stnMarkTypes[stnId] = cTag;
+          if (isFixed && !fixIdsSet.has(stnId)) {
+            fixIdsSet.add(stnId);
+            fixPoints.push({ id: stnId, e: eVal, n: nVal, markType: cTag });
+          } else if (!isFixed) {
+            fallbackCoords.push({ id: stnId, e: eVal, n: nVal, markType: cTag });
+          }
+        }
+      } else if (code === 'B' && parts.length >= 3) {
+        var pair = parts[1].split('-');
+        if (pair.length === 2) {
+          var key = pair[0] < pair[1] ? `${pair[0]}<->${pair[1]}` : `${pair[1]}<->${pair[0]}`;
+          if (!seenPairs.has(key)) {
+            seenPairs.add(key);
+            bRecords.push({ from: pair[0], to: pair[1], dmsStr: parts[2] });
+          }
+        }
+      } else if (code === 'D' && parts.length >= 3) {
+        var pairD = parts[1].split('-');
+        if (pairD.length === 2) {
+          dRecords.push({ from: pairD[0], to: pairD[1], dist: parseFloat(parts[2]) });
+        }
+      }
+    }
+
+    if (fixPoints.length === 0 && fallbackCoords.length > 0) {
+      fixPoints.push(fallbackCoords[0]);
+    }
+
+    var dRecMap = {};
+    for (var di = 0; di < dRecords.length; di++) {
+      var dr = dRecords[di];
+      var dk = dr.from < dr.to ? `${dr.from}<->${dr.to}` : `${dr.to}<->${dr.from}`;
+      if (!dRecMap[dk]) dRecMap[dk] = dr;
+    }
+
+    var paired = [];
+    for (var bi = 0; bi < bRecords.length; bi++) {
+      var br = bRecords[bi];
+      var bk = br.from < br.to ? `${br.from}<->${br.to}` : `${br.to}<->${br.from}`;
+      if (dRecMap[bk]) paired.push({ bRec: br, dRec: dRecMap[bk] });
+      else bearingOnly.push(br);
+    }
+
+    updateImportProgressModal(true, '🧭 Propagating Block Coordinates...', 0, paired.length, 'Running BFS from fixed control points...');
+    await yieldToUiFrame();
+
+    var blkPts = [];
+    var blkPtsById = {};
+    var blkDatum = [];
+    var blkLegs = [];
+
+    fixPoints.forEach(function(fp) {
+      blkPts.push(fp);
+      blkPtsById[fp.id] = fp;
+      blkDatum.push(fp.id);
+    });
+
+    var adj = {};
+    for (var pi = 0; pi < paired.length; pi++) {
+      var u = paired[pi].bRec.from, v = paired[pi].bRec.to;
+      if (!adj[u]) adj[u] = [];
+      if (!adj[v]) adj[v] = [];
+      adj[u].push(pi);
+      adj[v].push(pi);
+    }
+
+    var queue = blkPts.map(function(p) { return p.id; });
+    var head = 0;
+    var visited = new Uint8Array(paired.length);
+    var legKeys = new Set();
+    var pad = function(n) { return String(n).padStart(2, '0'); };
+
+    while (head < queue.length) {
+      var cid = queue[head++];
+      var cpt = blkPtsById[cid];
+      var inc = adj[cid];
+      if (!cpt || !inc) continue;
+
+      for (var ii = 0; ii < inc.length; ii++) {
+        var idx = inc[ii];
+        if (visited[idx]) continue;
+        visited[idx] = 1;
+
+        var bRec = paired[idx].bRec;
+        var dRec = paired[idx].dRec;
+        var eKey = bRec.from < bRec.to ? `${bRec.from}<->${bRec.to}` : `${bRec.to}<->${bRec.from}`;
+        if (legKeys.has(eKey)) continue;
+
+        var dms = bRec.dmsStr.split(/[-°'"]/);
+        var deg = parseInt(dms[0] || '0', 10);
+        var min = parseInt(dms[1] || '0', 10);
+        var sec = parseInt(dms[2] || '0', 10);
+        var rad = (deg + min / 60 + sec / 3600) * (Math.PI / 180);
+        var dE = dRec.dist * Math.sin(rad);
+        var dN = dRec.dist * Math.cos(rad);
+
+        var p1 = blkPtsById[bRec.from];
+        var p2 = blkPtsById[bRec.to];
+        if (p1 && !p2) {
+          p2 = { id: bRec.to, e: p1.e + dE, n: p1.n + dN, markType: stnMarkTypes[bRec.to] || 'BKL' };
+          blkPts.push(p2);
+          blkPtsById[bRec.to] = p2;
+          queue.push(bRec.to);
+        } else if (p2 && !p1) {
+          p1 = { id: bRec.from, e: p2.e - dE, n: p2.n - dN, markType: stnMarkTypes[bRec.from] || 'BKL' };
+          blkPts.push(p1);
+          blkPtsById[bRec.from] = p1;
+          queue.push(bRec.from);
+        }
+
+        if (p1 && p2) {
+          blkLegs.push({
+            from: bRec.from, to: bRec.to, deg: deg, min: min, sec: sec,
+            dmsFormatted: `${deg}-${pad(min)}-${pad(sec)}`,
+            dist: dRec.dist, obsCode: 'NDCDB', layer: 'block'
+          });
+          legKeys.add(eKey);
+        }
+      }
+    }
+
+    for (var boi = 0; boi < bearingOnly.length; boi++) {
+      var bo = bearingOnly[boi];
+      var boKey = bo.from < bo.to ? `${bo.from}<->${bo.to}` : `${bo.to}<->${bo.from}`;
+      if (legKeys.has(boKey)) continue;
+      var pA = blkPtsById[bo.from], pB = blkPtsById[bo.to];
+      if (pA && pB) {
+        var bDms = bo.dmsStr.split(/[-°'"]/);
+        var bd = parseInt(bDms[0] || '0', 10), bm = parseInt(bDms[1] || '0', 10), bs = parseInt(bDms[2] || '0', 10);
+        blkLegs.push({
+          from: bo.from, to: bo.to, deg: bd, min: bm, sec: bs,
+          dmsFormatted: `${bd}-${pad(bm)}-${pad(bs)}`,
+          dist: Math.hypot(pB.e - pA.e, pB.n - pA.n), obsCode: 'BG-ONLY', layer: 'block'
+        });
+        legKeys.add(boKey);
+      }
+    }
+
+    blockState = {
+      fileName: file.name,
+      rawDatText: text,
+      points: blkPts,
+      legs: blkLegs,
+      datumPoints: blkDatum,
+      pointsById: blkPtsById
+    };
+
+    var blockBox = document.getElementById('blockSummaryBox');
+    if (blockBox) {
+      blockBox.innerHTML =
+        `🧱 <b>NDCDB Block:</b> ${file.name}<br>` +
+        `📍 <b>Nodes:</b> ${blkPts.length.toLocaleString()} stns (${blkDatum.length} Fixed #FS/#ADJ) | <b>Lines:</b> ${blkLegs.length.toLocaleString()}`;
+    }
+
+    updateImportProgressModal(true, '🗺️ Plotting NDCDB Block...', blkPts.length, blkPts.length, 'Rendering block backdrop...');
+    await yieldToUiFrame();
+
+    renderMapLayers();
+    if (points.length === 0 && blkPts.length > 0 && map) {
+      var lls = blkPts.map(function(p) { var g = getWGS84Coords(p.e, p.n); return [g.lat, g.lng]; });
+      map.fitBounds(L.latLngBounds(lls), { padding: [50, 50], maxZoom: 18, animate: false });
+    }
+
+    updateImportProgressModal(false);
+    showToast(`Loaded NDCDB Block ${file.name} (${blkPts.length} nodes, ${blkLegs.length} lines)`, 'success');
+  } catch (err) {
+    updateImportProgressModal(false);
+    console.error('Block DAT Load Error:', err);
+    showToast(`Block .DAT Error: ${err.message || err}`, 'error');
+  }
 }

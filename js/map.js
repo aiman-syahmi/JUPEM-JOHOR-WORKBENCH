@@ -1,5 +1,5 @@
 /**
- * js/map.js — High-Performance Leaflet Canvas Rendering, Basemaps & Custom Plot Styling
+ * js/map.js — High-Performance Leaflet Canvas Rendering, Basemaps & Segregated Block Layer
  * Copyright © CPDG Johor
  */
 
@@ -15,6 +15,7 @@ function initLeafletMap() {
     maxZoom: 22
   }).setView([1.4655, 103.7578], 17);
 
+  ndcdbBlockLayer = L.layerGroup().addTo(map);
   lotPolygonsLayer = L.layerGroup().addTo(map);
   surveyLinesLayer = L.layerGroup().addTo(map);
   lineLabelsLayer = L.layerGroup().addTo(map);
@@ -27,7 +28,7 @@ function initLeafletMap() {
   });
 
   map.on('zoomend moveend', function() {
-    if (points.length > 60) {
+    if (points.length > 60 || (typeof blockState !== 'undefined' && blockState.points.length > 60)) {
       renderMapLayers();
     } else {
       updateRotatedLineLabels();
@@ -75,8 +76,95 @@ function formatBearingPaStyle(deg, min, sec) {
   return `${deg}° ${pad(min)}' ${pad(sec)}"`;
 }
 
+function renderBlockLayer() {
+  if (!map || !ndcdbBlockLayer) return;
+  ndcdbBlockLayer.clearLayers();
+
+  var showBlock = document.getElementById('showBlockLayerToggle')
+    ? document.getElementById('showBlockLayerToggle').checked : true;
+  if (!showBlock || typeof blockState === 'undefined' || !blockState || blockState.points.length === 0) return;
+
+  var isLight = isLightSheet();
+  var curZoom = map.getZoom();
+  var viewBounds = map.getBounds().pad(0.15);
+  var llCache = {};
+
+  for (var i = 0; i < blockState.points.length; i++) {
+    var bp = blockState.points[i];
+    var g = getWGS84Coords(bp.e, bp.n);
+    llCache[bp.id] = L.latLng(g.lat, g.lng);
+  }
+
+  var blockLineColor = isLight ? '#94a3b8' : '#b45309';
+  for (var li = 0; li < blockState.legs.length; li++) {
+    var bl = blockState.legs[li];
+    var ll1 = llCache[bl.from];
+    var ll2 = llCache[bl.to];
+    if (!ll1 || !ll2) continue;
+
+    var isBgOnly = (bl.obsCode === 'BG-ONLY');
+    var line = L.polyline([ll1, ll2], {
+      color: isBgOnly ? '#f59e0b' : blockLineColor,
+      weight: isBgOnly ? 1.5 : 1.3,
+      dashArray: isBgOnly ? '4, 4' : null,
+      opacity: 0.72
+    }).addTo(ndcdbBlockLayer);
+
+    (function(legRef) {
+      line.on('click', function(e) {
+        L.DomEvent.stopPropagation(e);
+        if (typeof showToast === 'function') {
+          showToast(`Block Line ${legRef.from}→${legRef.to} | ${legRef.dmsFormatted} | ${legRef.dist.toFixed(3)}m`, 'info');
+        }
+      });
+    })(bl);
+  }
+
+  var datumSet = new Set(blockState.datumPoints);
+  for (var si = 0; si < blockState.points.length; si++) {
+    var pt = blockState.points[si];
+    var ll = llCache[pt.id];
+    if (!ll) continue;
+
+    var isFix = datumSet.has(pt.id);
+    if (!isFix && curZoom < 17) continue;
+    if (!isFix && !viewBounds.contains(ll)) continue;
+
+    var mTag = (pt.markType || '').toUpperCase();
+    var col = isFix ? (mTag === 'FS' ? '#ef4444' : '#f59e0b') : '#94a3b8';
+
+    var mk = L.circleMarker(ll, {
+      radius: isFix ? 5.5 : 2.5,
+      color: '#090a0e',
+      weight: isFix ? 1.5 : 1,
+      fillColor: col,
+      fillOpacity: isFix ? 0.95 : 0.75
+    }).addTo(ndcdbBlockLayer);
+
+    if (isFix || curZoom >= 19) {
+      mk.bindTooltip(isFix ? `${mTag} ${pt.id}` : pt.id, {
+        permanent: true,
+        direction: 'right',
+        offset: [5, 0],
+        className: `stn-lbl-tooltip ${isLight ? 'pa-mode' : ''}`
+      });
+    }
+
+    (function(bPt) {
+      mk.on('click', function(e) {
+        L.DomEvent.stopPropagation(e);
+        if (typeof showToast === 'function') {
+          showToast(`Block Node ${bPt.id} (${bPt.markType || 'BKL'}): E=${bPt.e.toFixed(3)}, N=${bPt.n.toFixed(3)}`, 'info');
+        }
+      });
+    })(pt);
+  }
+}
+
 function renderMapLayers() {
   if (!map) return;
+  renderBlockLayer();
+
   lotPolygonsLayer.clearLayers();
   surveyLinesLayer.clearLayers();
   lineLabelsLayer.clearLayers();
@@ -99,7 +187,6 @@ function renderMapLayers() {
   var isLargeJob = points.length > 150 || lotPolygons.length > 15;
   var viewBounds = map.getBounds().pad(0.15);
 
-  // Zoom thresholds prevent thousands of DOM labels from freezing large 238-lot townships
   var allowLotStamps = !isLargeJob || curZoom >= 17;
   var allowLineLabels = showLineData && (!isLargeJob || curZoom >= 18);
   var allowStnTooltips = showStnLabels && (!isLargeJob || curZoom >= 18);
@@ -113,7 +200,6 @@ function renderMapLayers() {
     latLngCache[pt.id] = L.latLng(g.lat, g.lng);
   }
 
-  // Fallback-safe style lookup
   var activeStyles = (typeof plotStyleConfig !== 'undefined') ? plotStyleConfig : {
     layers: {
       lot:      { color: '#ff4d4d', type: 'solid',  weight: 2.8 },
@@ -130,7 +216,6 @@ function renderMapLayers() {
     return t === 'dashed' ? '7, 5' : (t === 'dotted' ? '2, 5' : (t === 'dashdot' ? '9, 4, 2, 4' : null));
   };
 
-  // Render Shaded Lot Polygon(s) & Area Stamp(s)
   if (showLot) {
     var lotFills = ['#e62e2e', '#ff7b00', '#9b5de5', '#00bbf9', '#00f5d4', '#f15bb5'];
     var lotCfg = activeStyles.layers.lot;
@@ -341,9 +426,9 @@ function updateRotatedLineLabels() {
 }
 
 function handleStationClick(pt) {
-
-    if (typeof handleMapStationForPaCalibration === 'function' && handleMapStationForPaCalibration(pt)) {
-        return;}
+  if (typeof handleMapStationForPaCalibration === 'function' && handleMapStationForPaCalibration(pt)) {
+    return;
+  }
   if (pickLotMode) {
     if (manualLotNodes.length >= 3 && pt.id === manualLotNodes[0]) {
       manualLotNodes.push(pt.id);
@@ -394,7 +479,10 @@ function zoomIn() { if (map) map.zoomIn(); }
 function zoomOut() { if (map) map.zoomOut(); }
 function zoomExtents() {
   if (!map) return;
-  if (points.length === 0) { map.setView([1.4655, 103.7578], 17); return; }
-  var latLngs = points.map(p => { var g = getWGS84Coords(p.e, p.n); return [g.lat, g.lng]; });
-  map.fitBounds(L.latLngBounds(latLngs), { padding: [70, 70], maxZoom: 20 });
+  var targetPts = points.length > 0
+    ? points
+    : (typeof blockState !== 'undefined' && blockState.points.length > 0 ? blockState.points : []);
+  if (targetPts.length === 0) { map.setView([1.4655, 103.7578], 17); return; }
+  var latLngs = targetPts.map(p => { var g = getWGS84Coords(p.e, p.n); return [g.lat, g.lng]; });
+  map.fitBounds(L.latLngBounds(latLngs), { padding: [70, 70], maxZoom: 20, animate: false });
 }
