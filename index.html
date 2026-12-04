@@ -38,11 +38,90 @@
       <span class="brand-badge">UPLOAD &amp; PLOT</span>
     </div>
 
-    <div class="tab-bar">
-      <button class="tab-btn active" id="tabUploadBtn" onclick="switchTab('upload')">1. Upload</button>
-      <button class="tab-btn" id="tabLogsBtn" onclick="switchTab('logs')">2. Lines &amp; Stns</button>
-      <button class="tab-btn" id="tabCogoBtn" onclick="switchTab('cogo')">3. COGO / EQC</button>
+<div class="tab-bar">
+  <button class="tab-btn" id="tabCrmConvBtn" onclick="switchTab('crm_conv')">🛰️ CRM→16ASCII</button>
+  <button class="tab-btn active" id="tabUploadBtn" onclick="switchTab('upload')">1. Upload</button>
+  <button class="tab-btn" id="tabLogsBtn" onclick="switchTab('logs')">2. Lines &amp; Stns</button>
+  <button class="tab-btn" id="tabCogoBtn" onclick="switchTab('cogo')">3. COGO / EQC</button>
+</div>
+
+<!-- ===================================================================
+     TAB 0: MULTI-CRM (.ZIP) → 16-ASCII CONVERTER
+     =================================================================== -->
+<div id="tab-crm_conv" class="tab-content" style="display: none;">
+  <div class="section-title">
+    <span>1. Upload Static CRM.zip Stones</span>
+    <button type="button" class="icon-btn" onclick="CrmConverter.clearAll()">Clear</button>
+  </div>
+
+  <div class="drop-zone" id="crmConvDropzone" onclick="document.getElementById('crmConvFilesInput').click()">
+    <div class="drop-zone-title">🛰️ Drop Multiple CRM.zip Files</div>
+    <div class="drop-zone-desc">Reads *.POT (Johor Cassini GDM2000) &amp; ROVER_*.JSON session spread</div>
+    <input type="file" id="crmConvFilesInput" accept=".zip" multiple style="display: none;" onchange="CrmConverter.handleBatchInput(event)">
+  </div>
+
+  <div class="section-title">2. Existing Tie Marks (BKL / BL)</div>
+  <div class="card-panel" style="padding: 10px;">
+    <div class="inline-inputs" style="margin-bottom: 6px;">
+      <input type="text" id="crmTieIdInput" placeholder="Mark ID (e.g. BKL_1)">
+      <select id="crmTieMarkType" style="width: 115px;">
+        <option value="BKL">BKL</option>
+        <option value="BL">BL</option>
+        <option value="PpBL">PpBL</option>
+        <option value="CRM">CRM</option>
+      </select>
     </div>
+    <div class="inline-inputs" style="margin-bottom: 6px;">
+      <input type="number" step="0.001" id="crmTieEastInput" placeholder="Cassini Easting (X)">
+      <input type="number" step="0.001" id="crmTieNorthInput" placeholder="Cassini Northing (Y)">
+    </div>
+    <button type="button" class="primary-btn btn-secondary" onclick="CrmConverter.addTieMark()" style="margin-top: 2px;">+ Add Fixed Tie Mark</button>
+  </div>
+
+  <div class="section-title">
+    <span>3. Survey Sequence (<span id="crmConvCountBadge">0</span> pts)</span>
+    <button type="button" class="icon-btn" onclick="CrmConverter.autoOrderClockwise()">↻ Auto-Clockwise</button>
+  </div>
+  <div id="crmConvQueueList" style="max-height: 240px; overflow-y: auto; margin-bottom: 10px;">
+    <div style="text-align: center; color: #8a8d9b; font-size: 11px; padding: 10px 0;">
+      No stations loaded yet. Drop CRM.zip files above.
+    </div>
+  </div>
+
+  <div class="section-title">4. Generate 16-ASCII Package</div>
+     <div class="card-panel" style="padding: 10px;">
+       <div class="inline-inputs" style="margin-bottom: 6px;">
+         <div>
+           <label>Fail Kerja (Job No)</label>
+           <input type="text" id="crmConvJobNo" placeholder="Auto from CRM.zip">
+         </div>
+         <div>
+           <label>No. Lot / PT <span style="color:#ef4444;">*</span></label>
+           <input type="text" id="crmConvLotNo" placeholder="Key in Lot / PT No">
+         </div>
+       </div>
+       <div class="inline-inputs" style="margin-bottom: 6px;">
+         <div>
+           <label>Negeri</label>
+           <input type="text" id="crmConvState" value="01">
+         </div>
+         <div>
+           <label>Daerah</label>
+           <input type="text" id="crmConvDist" placeholder="e.g. 02">
+         </div>
+         <div>
+           <label>Mukim</label>
+           <input type="text" id="crmConvMukim" placeholder="e.g. 05">
+         </div>
+       </div>
+       <div id="crmConvAreaPreview" style="font-size: 11px; color: #00f2ff; font-weight: 700; margin: 6px 0;">
+         Lot Polygon: Need ≥ 3 Lot Corners
+       </div>
+       <button type="button" class="primary-btn btn-export" onclick="CrmConverter.downloadZip()" style="margin-bottom: 6px;">📦 Download 16-ASCII .ZIP</button>
+<button type="button" class="primary-btn" onclick="CrmConverter.sendToWorkbench()" style="margin-top: 0;">⚡ Send Directly to EQC Workbench</button>
+       <div id="crmConvStatus" style="font-size: 10.5px; color: #b5b8c5; margin-top: 6px; line-height: 1.4;"></div>
+     </div>
+</div>
 
     <!-- ===================================================================
          TAB 1: UPLOAD SURVEY DATA & DATUM FIX
@@ -720,6 +799,7 @@
 <script src="js/gemini_assistant.js"></script>
 <script src="js/crm_parser.js"></script>
 <script src="js/lsa_solver.js"></script>
+<script src="js/crm_converter.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

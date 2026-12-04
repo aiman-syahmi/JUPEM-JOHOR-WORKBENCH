@@ -65,15 +65,25 @@ window.addEventListener('click', function(e) {
 });
 
 function switchTab(tab) {
-  document.getElementById('tab-upload').style.display = (tab === 'upload') ? 'block' : 'none';
-  document.getElementById('tab-logs').style.display = (tab === 'logs') ? 'block' : 'none';
-  var cogoDiv = document.getElementById('tab-cogo');
-  if (cogoDiv) cogoDiv.style.display = (tab === 'cogo') ? 'block' : 'none';
+  const tabs = [
+    { id: 'crm_conv', el: 'tab-crm_conv', btn: 'tabCrmConvBtn' },
+    { id: 'upload',   el: 'tab-upload',   btn: 'tabUploadBtn' },
+    { id: 'logs',     el: 'tab-logs',     btn: 'tabLogsBtn' },
+    { id: 'cogo',     el: 'tab-cogo',     btn: 'tabCogoBtn' }
+  ];
 
-  document.getElementById('tabUploadBtn').classList.toggle('active', tab === 'upload');
-  document.getElementById('tabLogsBtn').classList.toggle('active', tab === 'logs');
-  var cogoBtn = document.getElementById('tabCogoBtn');
-  if (cogoBtn) cogoBtn.classList.toggle('active', tab === 'cogo');
+  tabs.forEach(t => {
+    const panel = document.getElementById(t.el);
+    const button = document.getElementById(t.btn);
+    if (panel) panel.style.display = (tab === t.id) ? 'block' : 'none';
+    if (button) button.classList.toggle('active', tab === t.id);
+  });
+
+  if (tab === 'crm_conv' && window.CrmConverter) {
+    window.CrmConverter.renderOnCadMap(true);
+  } else if (window.CrmConverter) {
+    window.CrmConverter.clearLayer();
+  }
 
   if (tab === 'logs') {
     updateLineLogDropdowns();

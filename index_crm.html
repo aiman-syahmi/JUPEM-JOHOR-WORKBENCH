@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JUPEM Multi-CRM (.ZIP) → 16-ASCII Plotter & Converter</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/styles_crm.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+
+<div id="sidebar">
+  <div class="header">
+    <h1>🛰️ Multi-CRM (.ZIP) → JUPEM 16-ASCII</h1>
+    <p>Static GNSS Boundary Stone Plotter &amp; 16-ASCII Package Generator (Johor Cassini GDM2000)</p>
+  </div>
+
+  <div class="scroll-area">
+    <!-- 1. UPLOAD MULTIPLE CRM.ZIP -->
+    <div class="section">
+      <div class="section-title">
+        <span>1. Upload Static CRM.zip Stones</span>
+        <button type="button" class="btn-sm" onclick="clearAllStations()">Clear All</button>
+      </div>
+      <div id="crmDropzone" class="dropzone" onclick="document.getElementById('crmFilesInput').click()">
+        <b>Drop multiple CRM.zip files here</b> or click to browse<br>
+        <span class="subtext">Reads *.POT (Johor Cassini), *.CRM, and ROVER_*.JSON session spread</span>
+      </div>
+      <input type="file" id="crmFilesInput" accept=".zip" multiple style="display:none" onchange="handleCrmBatchUpload(event)" />
+    </div>
+
+    <!-- 2. EXISTING TIE-IN BOUNDARY MARKS (BKL) -->
+    <div class="section">
+      <div class="section-title"><span>2. Add Existing Tie Marks (BKL / BL)</span></div>
+      <div class="grid-3">
+        <div>
+          <label>Mark ID / Type</label>
+          <input type="text" id="tieIdInput" placeholder="e.g. BKL_1" />
+        </div>
+        <div>
+          <label>Cassini Easting (X)</label>
+          <input type="number" step="0.001" id="tieEastInput" placeholder="-98611.960" />
+        </div>
+        <div>
+          <label>Cassini Northing (Y)</label>
+          <input type="number" step="0.001" id="tieNorthInput" placeholder="1053.663" />
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:0;">
+        <select id="tieMarkType">
+          <option value="BKL">BKL (Batu Konkrit Lama)</option>
+          <option value="BL">BL (Batu Lama)</option>
+          <option value="PpBL">PpBL (Paip Besi Lama)</option>
+          <option value="CRM">CRM (Existing Control)</option>
+        </select>
+        <button type="button" onclick="addManualTieMark()">+ Add Tie Mark</button>
+      </div>
+    </div>
+
+    <!-- 3. ORDERED SEQUENCE & ROLE ASSIGNMENT -->
+    <div class="section">
+      <div class="section-title">
+        <span>3. Survey Sequence (<span id="stnCountBadge">0</span> pts)</span>
+        <button type="button" class="btn-sm" onclick="autoOrderClockwise()">↻ Auto-Clockwise</button>
+      </div>
+      <div class="helper-text">
+        Order defines the simulated survey path. Tag <b>Lot Corner</b> for new boundary stones and <b>Tie Control</b> for fixed surrounding BKL anchors.
+      </div>
+      <div id="stationQueueList" class="stn-list">
+        <div class="empty-msg">No stations loaded yet. Upload CRM.zip files above.</div>
+      </div>
+    </div>
+
+    <!-- 4. JOB METADATA & 16-ASCII EXPORT -->
+    <div class="section">
+      <div class="section-title"><span>4. Export 16-ASCII Package (.ZIP)</span></div>
+      <div class="grid-2">
+        <div>
+          <label>Fail Kerja (Job No)</label>
+          <input type="text" id="jobNoInput" value="PUBLJ901_2026" />
+        </div>
+        <div>
+          <label>No. Lot / PT</label>
+          <input type="text" id="lotNoInput" value="50101" />
+        </div>
+      </div>
+      <div class="grid-3">
+        <div>
+          <label>Negeri</label>
+          <input type="text" id="stateCodeInput" value="01" />
+        </div>
+        <div>
+          <label>Daerah</label>
+          <input type="text" id="distCodeInput" value="01" />
+        </div>
+        <div>
+          <label>Mukim</label>
+          <input type="text" id="mukimCodeInput" value="01" />
+        </div>
+      </div>
+      <div id="areaPreviewBox" class="area-preview">
+        Lot Polygon: Need ≥ 3 Lot Corners
+      </div>
+      <button type="button" class="btn-export" onclick="export16AsciiZip()">📦 Generate &amp; Download 16-ASCII .ZIP</button>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusBar">Ready. Datum: Johor Cassini-Soldner (GDM2000).</div>
+</div>
+
+<div id="map"></div>
+<div class="legend-box">
+  <div><span class="dot" style="background:#f59e0b;"></span>Fixed Tie Control (BKL / BL)</div>
+  <div><span class="dot" style="background:#ef4444;"></span>Surveyed Lot Corner (CRM → BKB)</div>
+  <div><span style="color:#38bdf8; font-weight:800;">---</span> Tie / Datum Vector (Code 11/12)</div>
+  <div><span style="color:#ef4444; font-weight:800;">—</span> Lot Boundary Perimeter (Code 16)</div>
+</div>
+
+<!-- Modular Scripts Loaded in Dependency Order -->
+<script src="js/state.js"></script>
+<script src="js/crs.js"></script>
+<script src="js/crm_parser.js"></script>
+<script src="js/map.js"></script>
+<script src="js/exporter_16ascii.js"></script>
+<script src="js/main_crm.js"></script>
+</body>
+</html>
