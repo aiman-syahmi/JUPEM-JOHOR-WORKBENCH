@@ -27,8 +27,23 @@
     }
   </script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" crossorigin=""></script>
+  <script>
+    if (typeof XLSX === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');
+    }
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin=""></script>
+  <script>
+    if (!window.jspdf) {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"><\/script>');
+    }
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" crossorigin=""></script>
+  <script>
+    if (window.jspdf && window.jspdf.jsPDF && !window.jspdf.jsPDF.API.autoTable) {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"><\/script>');
+    }
+  </script>
 
   <!-- Custom Bootleaf Dual-Sidebar Styles -->
   <link rel="stylesheet" href="css/styles.css">
@@ -1018,7 +1033,7 @@
 
     el.classList.toggle('collapsed', !shouldOpen);
     if (pill) pill.style.display = shouldOpen ? 'none' : 'inline-block';
-    setTimeout(() => { if (window.map && typeof map.invalidateSize === 'function') map.invalidateSize(); }, 260);
+    setTimeout(() => { if (window.map && typeof map.invalidateSize === 'function') map.invalidateSize(true); }, 260);
   }
 
   function toggleRightSidebar(forceOpen) {
@@ -1034,7 +1049,7 @@
 
     el.classList.toggle('collapsed', !shouldOpen);
     if (pill) pill.style.display = shouldOpen ? 'none' : 'inline-block';
-    setTimeout(() => { if (window.map && typeof map.invalidateSize === 'function') map.invalidateSize(); }, 260);
+    setTimeout(() => { if (window.map && typeof map.invalidateSize === 'function') map.invalidateSize(true); }, 260);
   }
 
   function openDataGatewayModal() {
@@ -1110,5 +1125,25 @@
 <script src="js/lsa_solver.js"></script>
 <script src="js/crm_converter.js"></script>
 <script src="js/main.js"></script>
+
+<!-- Resilient Map Initialization & Resize Guard -->
+<script>
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      if (!window.map && typeof initLeafletMap === 'function') {
+        try {
+          initLeafletMap();
+        } catch (e) {
+          console.error('Fallback map init error:', e);
+        }
+      }
+      if (window.map && typeof map.invalidateSize === 'function') {
+        map.invalidateSize(true);
+        if (typeof renderMapLayers === 'function') renderMapLayers();
+        if (typeof zoomExtents === 'function') zoomExtents();
+      }
+    }, 150);
+  });
+</script>
 </body>
 </html>
