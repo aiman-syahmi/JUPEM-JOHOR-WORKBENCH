@@ -1,10 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
   <base target="_top">
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>JUPEM JOHOR WORKBENCH</title>
+
+  <!-- Bootstrap 5.3 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+
+  <!-- Leaflet & Geospatial Libraries -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
@@ -25,305 +30,357 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin=""></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" crossorigin=""></script>
 
+  <!-- Custom Bootleaf Dual-Sidebar Styles -->
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body class="bg-dark text-light">
 
 <div class="global-toast" id="globalToast"></div>
 
-<div class="app-container">
-  <div class="controls" id="controlsSidebar">
-    <div class="brand-header">
-      <span class="brand-title">JUPEM JOHOR WORKBENCH</span>
-      <span class="brand-badge">GNSS · 16-ASCII · LSA</span>
+<!-- ===================================================================
+     FIXED TOP BOOTLEAF NAVBAR
+     =================================================================== -->
+<nav class="navbar navbar-expand-md navbar-dark fixed-top bootleaf-navbar px-2 px-md-3">
+  <div class="container-fluid p-0 d-flex align-items-center justify-content-between gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2 m-0" href="#" onclick="event.preventDefault(); zoomExtents();">
+        <span>🛰️ JUPEM JOHOR WORKBENCH</span>
+        <span class="badge rounded-pill text-bg-info bg-opacity-25 text-info border border-info-subtle d-none d-sm-inline-block" style="font-size: 9.5px;">BOOTLEAF · EQC</span>
+      </a>
     </div>
 
-    <!-- ===================================================================
-         STEP 0: DATA SOURCE GATEWAY (SHOWN FIRST FOR CLEAN ONBOARDING)
-         =================================================================== -->
-    <div id="dataModeGateway" style="padding: 16px 14px; display: flex; flex-direction: column; gap: 10px;">
-      <div style="font-size: 11px; font-weight: 800; color: #00f2ff; text-transform: uppercase; letter-spacing: 0.6px;">
-        Select Your Input Data First:
-      </div>
-
-      <button type="button" class="primary-btn" onclick="selectWorkspaceDataMode('crm')" style="text-align: left; padding: 12px; border-color: #a855f7; background: rgba(168, 85, 247, 0.08); margin-top: 0;">
-        <div style="font-size: 13px; font-weight: 800; color: #d8b4fe;">1. 🛰️ CRM File (Static GNSS)</div>
-        <div style="font-size: 11px; color: #94a3b8; font-weight: 400; margin-top: 3px; line-height: 1.35;">
-          Convert CRM.zip boundary stones + BKL ties into native 16-ASCII
-        </div>
+    <div class="d-flex align-items-center gap-1 gap-md-2 flex-wrap justify-content-end">
+      <button type="button" class="btn btn-sm btn-outline-info py-1 px-2" style="font-size: 11px;" onclick="openDataGatewayModal()">
+        ⇄ Data Gateway
       </button>
-
-      <button type="button" class="primary-btn" onclick="selectWorkspaceDataMode('ascii')" style="text-align: left; padding: 12px; border-color: #00f2ff; background: rgba(0, 242, 255, 0.06); margin-top: 0;">
-        <div style="font-size: 13px; font-weight: 800; color: #00f2ff;">2. 📁 16-ASCII File (eKadaster)</div>
-        <div style="font-size: 11px; color: #94a3b8; font-weight: 400; margin-top: 3px; line-height: 1.35;">
-          Audit .ZIP / .FBK / .TPS / .COR, traverse closure &amp; Pelan Akui
-        </div>
+      <button type="button" class="btn btn-sm btn-outline-light py-1 px-2" style="font-size: 11px;" onclick="toggleLeftSidebar()">
+        🛠️ Tools
       </button>
-
-      <button type="button" class="primary-btn" onclick="selectWorkspaceDataMode('dat')" style="text-align: left; padding: 12px; border-color: #f59e0b; background: rgba(245, 158, 11, 0.06); margin-top: 0;">
-        <div style="font-size: 13px; font-weight: 800; color: #fcd34d;">3. 🧱 Star*Net .DAT File (NDCDB Block)</div>
-        <div style="font-size: 11px; color: #94a3b8; font-weight: 400; margin-top: 3px; line-height: 1.35;">
-          Plot NDCDB block .DAT &amp; run 2D Least Squares Adjustment
-        </div>
+      <button type="button" class="btn btn-sm btn-outline-light py-1 px-2" style="font-size: 11px;" onclick="toggleRightSidebar()">
+        🗺️ Layers
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-warning py-1 px-2" style="font-size: 11px;" onclick="togglePaTiffDrawer()">
+        📐 Georeferencer
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-info py-1 px-2" style="font-size: 11px;" onclick="toggleGeminiDrawer()">
+        ✨ Ask Gemini
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 d-none d-lg-inline-block" style="font-size: 11px;" onclick="document.getElementById('devNoticeModal').style.display='flex'">
+        ℹ️ Workflow
       </button>
     </div>
+  </div>
+</nav>
 
-    <!-- Compact Active Mode Bar (Shown After Selecting Data Type) -->
-    <div id="activeDataModeBar" style="display: none; padding: 7px 14px; background: #0d1018; border-bottom: 1px solid #232530; justify-content: space-between; align-items: center; font-size: 11px;">
-      <span id="activeDataModeLabel" style="font-weight: 800; color: #00f2ff;">Mode: 16-ASCII</span>
-      <button type="button" class="icon-btn" onclick="resetWorkspaceDataMode()">⇄ Change Data Type</button>
+<!-- ===================================================================
+     MAIN FULL-VIEWPORT WORKSPACE (LEFT TOOLS + MAP + RIGHT LAYERS)
+     =================================================================== -->
+<div id="workspaceContainer">
+
+  <!-- LEFT SIDEBAR: TOOLS -->
+  <aside id="leftSidebar" class="bootleaf-sidebar sidebar-left d-flex flex-column">
+    <div class="sidebar-header d-flex align-items-center justify-content-between px-3 py-2">
+      <span class="fw-bold text-info text-uppercase" style="font-size: 11.5px; letter-spacing: 0.6px;">🛠️ Tools</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleLeftSidebar(false)" title="Collapse Tools Sidebar">«</button>
     </div>
 
-    <div class="tab-bar" style="display: none;">
-      <button class="tab-btn" id="tabCrmConvBtn" onclick="switchTab('crm_conv')">🛰️ CRM→16ASCII</button>
-      <button class="tab-btn active" id="tabUploadBtn" onclick="switchTab('upload')">1. Upload</button>
-      <button class="tab-btn" id="tabLogsBtn" onclick="switchTab('logs')">2. Lines &amp; Stns</button>
-      <button class="tab-btn" id="tabCogoBtn" onclick="switchTab('cogo')">3. COGO / EQC</button>
+    <!-- Active Mode Status Banner -->
+    <div id="activeDataModeBar" class="px-3 py-2 bg-black bg-opacity-50 border-bottom border-secondary-subtle justify-content-between align-items-center" style="display: flex; font-size: 11px;">
+      <span id="activeDataModeLabel" class="fw-bold text-info">Mode: 16-ASCII</span>
+      <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 10.5px;" onclick="openDataGatewayModal()">⇄ Switch</button>
     </div>
 
-    <!-- ===================================================================
-         TAB 0: MULTI-CRM (.ZIP) → 16-ASCII CONVERTER
-         =================================================================== -->
-    <div id="tab-crm_conv" class="tab-content" style="display: none;">
-      <div class="section-title">
-        <span>1. Upload Static CRM.zip Stones</span>
-        <button type="button" class="icon-btn" onclick="CrmConverter.clearAll()">Clear</button>
+    <!-- Primary Workflow Navigation Tabs -->
+    <div class="tab-bar nav nav-pills nav-fill p-1 bg-black bg-opacity-25 border-bottom border-secondary-subtle gap-1">
+      <button class="tab-btn nav-link py-1 px-1" id="tabCrmConvBtn" onclick="switchTab('crm_conv')">🛰️ CRM</button>
+      <button class="tab-btn nav-link active py-1 px-1" id="tabUploadBtn" onclick="switchTab('upload')">1. Upload</button>
+      <button class="tab-btn nav-link py-1 px-1" id="tabLogsBtn" onclick="switchTab('logs')">2. Logs</button>
+      <button class="tab-btn nav-link py-1 px-1" id="tabCogoBtn" onclick="switchTab('cogo')">3. COGO</button>
+    </div>
+
+    <!-- =================================================================
+         TAB 0: MULTI-CRM (.ZIP) -> 16-ASCII CONVERTER
+         ================================================================= -->
+    <div id="tab-crm_conv" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">1. Upload Static CRM.zip Stones</span>
+        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 10.5px;" onclick="CrmConverter.clearAll()">🗑️ Clear</button>
       </div>
 
-      <div class="drop-zone" id="crmConvDropzone" onclick="document.getElementById('crmConvFilesInput').click()">
-        <div class="drop-zone-title">🛰️ Drop Multiple CRM.zip Files</div>
-        <div class="drop-zone-desc">Reads *.POT (Johor Cassini GDM2000) &amp; ROVER_*.JSON session spread</div>
-        <input type="file" id="crmConvFilesInput" accept=".zip" multiple style="display: none;" onchange="CrmConverter.handleBatchInput(event)">
+      <div class="drop-zone rounded-3 p-3 text-center mb-3" id="crmConvDropzone" onclick="document.getElementById('crmConvFilesInput').click()">
+        <div class="drop-zone-title fw-bold">🛰️ Drop Multiple CRM.zip Files</div>
+        <div class="drop-zone-desc small">Reads *.POT (Johor Cassini GDM2000) &amp; ROVER_*.JSON session spread</div>
+        <input type="file" id="crmConvFilesInput" accept=".zip" multiple class="d-none" onchange="CrmConverter.handleBatchInput(event)">
       </div>
 
-      <div class="section-title">2. Existing Tie Marks (BKL / BL)</div>
-      <div class="card-panel" style="padding: 10px;">
-        <div class="inline-inputs" style="margin-bottom: 6px;">
-          <input type="text" id="crmTieIdInput" placeholder="Mark ID (e.g. BKL_1)">
-          <select id="crmTieMarkType" style="width: 115px;">
-            <option value="BKL">BKL</option>
-            <option value="BL">BL</option>
-            <option value="PpBL">PpBL</option>
-            <option value="CRM">CRM</option>
-          </select>
+      <div class="text-uppercase fw-bold text-info mb-2" style="font-size: 11px; letter-spacing: 0.5px;">2. Existing Tie Marks (BKL / BL)</div>
+      <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
+        <div class="card-body p-2">
+          <div class="row g-2 mb-2">
+            <div class="col-7">
+              <input type="text" class="form-control form-control-sm" id="crmTieIdInput" placeholder="Mark ID (e.g. BKL_1)">
+            </div>
+            <div class="col-5">
+              <select class="form-select form-select-sm" id="crmTieMarkType">
+                <option value="BKL">BKL</option>
+                <option value="BL">BL</option>
+                <option value="PpBL">PpBL</option>
+                <option value="CRM">CRM</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <input type="number" step="0.001" class="form-control form-control-sm" id="crmTieEastInput" placeholder="Cassini E (X)">
+            </div>
+            <div class="col-6">
+              <input type="number" step="0.001" class="form-control form-control-sm" id="crmTieNorthInput" placeholder="Cassini N (Y)">
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-semibold" onclick="CrmConverter.addTieMark()">+ Add Fixed Tie Mark</button>
         </div>
-        <div class="inline-inputs" style="margin-bottom: 6px;">
-          <input type="number" step="0.001" id="crmTieEastInput" placeholder="Cassini Easting (X)">
-          <input type="number" step="0.001" id="crmTieNorthInput" placeholder="Cassini Northing (Y)">
-        </div>
-        <button type="button" class="primary-btn btn-secondary" onclick="CrmConverter.addTieMark()" style="margin-top: 2px;">+ Add Fixed Tie Mark</button>
       </div>
 
-      <div class="section-title">
-        <span>3. Survey Sequence (<span id="crmConvCountBadge">0</span> pts)</span>
-        <button type="button" class="icon-btn" onclick="CrmConverter.autoOrderClockwise()">↻ Auto-Clockwise</button>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">
+          3. Survey Sequence <span class="badge rounded-pill text-bg-secondary ms-1" id="crmConvCountBadge">0</span>
+        </span>
+        <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 10.5px;" onclick="CrmConverter.autoOrderClockwise()">↻ Auto-Clockwise</button>
       </div>
-      <div id="crmConvQueueList" style="max-height: 240px; overflow-y: auto; margin-bottom: 10px;">
-        <div style="text-align: center; color: #8a8d9b; font-size: 11px; padding: 10px 0;">
+      <div id="crmConvQueueList" class="mb-3" style="max-height: 220px; overflow-y: auto;">
+        <div class="text-center text-secondary small py-3 border border-secondary-subtle rounded-2 bg-black bg-opacity-25">
           No stations loaded yet. Drop CRM.zip files above.
         </div>
       </div>
 
-      <div class="section-title">4. Generate 16-ASCII Package</div>
-      <div class="card-panel" style="padding: 10px;">
-        <div class="inline-inputs" style="margin-bottom: 6px;">
-          <div>
-            <label>Fail Kerja (Job No)</label>
-            <input type="text" id="crmConvJobNo" placeholder="Auto from CRM.zip">
+      <div class="text-uppercase fw-bold text-info mb-2" style="font-size: 11px; letter-spacing: 0.5px;">4. Generate 16-ASCII Package</div>
+      <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+        <div class="card-body p-2">
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Fail Kerja (Job No)</label>
+              <input type="text" class="form-control form-control-sm" id="crmConvJobNo" placeholder="Auto from CRM.zip">
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">No. Lot / PT <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-sm" id="crmConvLotNo" placeholder="Key in Lot / PT No">
+            </div>
           </div>
-          <div>
-            <label>No. Lot / PT <span style="color:#ef4444;">*</span></label>
-            <input type="text" id="crmConvLotNo" placeholder="Key in Lot / PT No">
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Negeri</label>
+              <input type="text" class="form-control form-control-sm" id="crmConvState" value="01">
+            </div>
+            <div class="col-4">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Daerah</label>
+              <input type="text" class="form-control form-control-sm" id="crmConvDist" placeholder="e.g. 02">
+            </div>
+            <div class="col-4">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Mukim</label>
+              <input type="text" class="form-control form-control-sm" id="crmConvMukim" placeholder="e.g. 05">
+            </div>
           </div>
+          <div id="crmConvAreaPreview" class="alert alert-info py-1 px-2 mb-2 fw-bold" style="font-size: 11px;">
+            Lot Polygon: Need ≥ 3 Lot Corners
+          </div>
+          <div class="d-grid gap-2">
+            <button type="button" class="btn btn-sm btn-success fw-bold" onclick="CrmConverter.downloadZip()">📦 Download 16-ASCII .ZIP</button>
+            <button type="button" class="btn btn-sm btn-info fw-bold text-dark" onclick="CrmConverter.sendToWorkbench()">⚡ Send Directly to EQC Workbench</button>
+          </div>
+          <div id="crmConvStatus" class="small text-secondary mt-2" style="font-size: 10.5px; line-height: 1.4;"></div>
         </div>
-        <div class="inline-inputs" style="margin-bottom: 6px;">
-          <div>
-            <label>Negeri</label>
-            <input type="text" id="crmConvState" value="01">
-          </div>
-          <div>
-            <label>Daerah</label>
-            <input type="text" id="crmConvDist" placeholder="e.g. 02">
-          </div>
-          <div>
-            <label>Mukim</label>
-            <input type="text" id="crmConvMukim" placeholder="e.g. 05">
-          </div>
-        </div>
-        <div id="crmConvAreaPreview" style="font-size: 11px; color: #00f2ff; font-weight: 700; margin: 6px 0;">
-          Lot Polygon: Need ≥ 3 Lot Corners
-        </div>
-        <button type="button" class="primary-btn btn-export" onclick="CrmConverter.downloadZip()" style="margin-bottom: 6px;">📦 Download 16-ASCII .ZIP</button>
-        <button type="button" class="primary-btn" onclick="CrmConverter.sendToWorkbench()" style="margin-top: 0;">⚡ Send Directly to EQC Workbench</button>
-        <div id="crmConvStatus" style="font-size: 10.5px; color: #b5b8c5; margin-top: 6px; line-height: 1.4;"></div>
       </div>
     </div>
 
-    <!-- ===================================================================
+    <!-- =================================================================
          TAB 1: UPLOAD SURVEY DATA & DATUM FIX
-         =================================================================== -->
-    <div id="tab-upload" class="tab-content" style="display: none;">
+         ================================================================= -->
+    <div id="tab-upload" class="tab-content p-3 overflow-y-auto flex-grow-1">
       <!-- Wrapper 1A: 16-ASCII Survey Upload -->
       <div id="asciiUploadCardWrap">
-        <div class="section-title">1A. Upload 16-ASCII Survey Package</div>
-        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
-          <div class="drop-zone-title">📁 Choose or Drag &amp; Drop 16-ASCII File(s)</div>
-          <div class="drop-zone-desc">Supports 16-ASCII (.ZIP), .FBK, .TPS, .COR, .LOT, or CSV</div>
-          <input type="file" id="fileInput" multiple style="display: none;" onchange="handleFileSelect(event)">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">1A. Upload 16-ASCII Survey Package</span>
+          <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 10.5px;" onclick="clearAllJobData()">🗑️ Clear</button>
         </div>
 
-        <div class="card-panel" style="padding: 10px 12px; margin-bottom: 12px;">
-          <label style="margin-bottom: 5px; color: #00f2ff;">Extraction Filter</label>
-          <select id="fbkImportMode">
-            <option value="eqc_full" selected>Standard (Traverse + Ties + PO/Subdivision)</option>
-            <option value="eqc_traverse">Main Traverse Only (Terabas)</option>
-            <option value="eqc_all">All Observations (Excl. Baseline 22 &amp; Zero-Bg)</option>
-          </select>
-          <div id="importSummaryBox" style="font-size: 11px; color: #8a8d9b; margin-top: 6px; line-height: 1.4;">
-            Ready to import 16-ASCII .ZIP, .FBK, .TPS, .COR, or .CSV files.
+        <div class="drop-zone rounded-3 p-3 text-center mb-3" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          <div class="drop-zone-title fw-bold">📁 Choose or Drag &amp; Drop 16-ASCII File(s)</div>
+          <div class="drop-zone-desc small">Supports 16-ASCII (.ZIP), .FBK, .TPS, .COR, .LOT, or CSV</div>
+          <input type="file" id="fileInput" multiple class="d-none" onchange="handleFileSelect(event)">
+        </div>
+
+        <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
+          <div class="card-body p-2">
+            <label class="form-label small text-info fw-semibold mb-1" style="font-size: 11px;">Extraction Filter</label>
+            <select class="form-select form-select-sm" id="fbkImportMode">
+              <option value="eqc_full" selected>Standard (Traverse + Ties + PO/Subdivision)</option>
+              <option value="eqc_traverse">Main Traverse Only (Terabas)</option>
+              <option value="eqc_all">All Observations (Excl. Baseline 22 &amp; Zero-Bg)</option>
+            </select>
+            <div id="importSummaryBox" class="small text-secondary mt-2" style="font-size: 11px; line-height: 1.4;">
+              Ready to import 16-ASCII .ZIP, .FBK, .TPS, .COR, or .CSV files.
+            </div>
           </div>
         </div>
 
-        <div class="form-group" style="margin-bottom: 10px;">
-          <label>Or Paste Raw File Content:</label>
-          <textarea id="importPasteArea" style="min-height: 85px;" placeholder="Paste .FBK, .TPS, or KDE .TXT content here..."></textarea>
+        <div class="mb-2">
+          <label class="form-label small text-secondary mb-1" style="font-size: 11px;">Or Paste Raw File Content:</label>
+          <textarea class="form-control form-control-sm font-monospace" id="importPasteArea" rows="3" style="font-size: 11px;" placeholder="Paste .FBK, .TPS, or KDE .TXT content here..."></textarea>
         </div>
 
-        <label class="toggle-item" style="margin-bottom: 8px; font-size: 12px;">
-          <span>Clear previous 16-ASCII job before importing</span>
-          <input type="checkbox" id="clearBeforeImportToggle" checked>
-        </label>
-
-        <div class="inline-inputs" style="margin-bottom: 8px;">
-          <button type="button" class="primary-btn" onclick="parseAndImportData()" style="margin-top: 0;">⚡ Process Data</button>
-          <button type="button" class="primary-btn btn-danger" onclick="clearAllJobData()" style="margin-top: 0; width: 42%;">🗑️ Reset</button>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" id="clearBeforeImportToggle" checked>
+          <label class="form-check-label small text-light" for="clearBeforeImportToggle" style="font-size: 11.5px;">Clear previous 16-ASCII job before importing</label>
         </div>
-        <div class="inline-inputs" style="margin-bottom: 12px;">
-          <button type="button" id="pickLotBtn" class="primary-btn btn-lot" onclick="togglePickLotMode()" style="margin-top: 0;">🎯 Pick Lot Stones Manually</button>
-          <button type="button" class="primary-btn" onclick="document.getElementById('crmZipInput').click()" style="margin-top: 0; background: #6d28d9; border-color: #8b5cf6;">🛰️ Load CRM .ZIP</button>
-          <input type="file" id="crmZipInput" accept=".zip,.crm,.crd" style="display: none;" onchange="handleCrmZipUpload(event)">
+
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            <button type="button" class="btn btn-sm btn-info w-100 fw-bold text-dark" onclick="parseAndImportData()">⚡ Process Data</button>
+          </div>
+          <div class="col-5">
+            <button type="button" class="btn btn-sm btn-outline-danger w-100 fw-semibold" onclick="clearAllJobData()">🗑️ Reset</button>
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <button type="button" id="pickLotBtn" class="btn btn-sm btn-outline-warning w-100 fw-semibold" onclick="togglePickLotMode()">🎯 Pick Lot Stones</button>
+          </div>
+          <div class="col-6">
+            <button type="button" class="btn btn-sm btn-outline-light w-100 fw-semibold" style="border-color: #8b5cf6; color: #d8b4fe;" onclick="document.getElementById('crmZipInput').click()">🛰️ Load CRM .ZIP</button>
+            <input type="file" id="crmZipInput" accept=".zip,.crm,.crd" class="d-none" onchange="handleCrmZipUpload(event)">
+          </div>
         </div>
       </div>
 
       <!-- Wrapper 1B: Segregated Base Star*Net NDCDB Block (.DAT) Panel -->
       <div id="datBlockCardWrap">
-        <div class="section-title">Star*Net NDCDB Block (.DAT)</div>
-        <div class="card-panel" style="padding: 10px 12px; margin-bottom: 14px; border-color: #3b2f1e;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px;">
-            <label style="margin:0; color:#f59e0b;">Base Star*Net NDCDB Block (.DAT)</label>
-            <div style="display:flex; gap:4px;">
-              <button type="button" class="icon-btn" style="border-color:#f59e0b; color:#f59e0b;" onclick="document.getElementById('blockDatInput').click()">🧱 Load .DAT</button>
-              <button type="button" class="icon-btn" style="border-color:#00f2ff; color:#00f2ff;" onclick="runBlockLeastSquares()">⚖️ Adjust Block</button>
-              <button type="button" class="icon-btn" style="color:#ff5566;" onclick="resetBlockState(); clearBlockLsaResults(); renderMapLayers();" title="Clear Block Layer">✕</button>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-uppercase fw-bold text-warning" style="font-size: 11px; letter-spacing: 0.5px;">Star*Net NDCDB Block (.DAT)</span>
+          <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 10.5px;" onclick="resetBlockState(); clearBlockLsaResults(); renderMapLayers();">🗑️ Clear</button>
+        </div>
+        <div class="card bg-body-tertiary border-warning-subtle mb-3 shadow-sm">
+          <div class="card-body p-2">
+            <div class="d-flex justify-content-between align-items-center mb-2 gap-1">
+              <span class="fw-bold text-warning" style="font-size: 11px;">NDCDB Block File</span>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-warning py-0 px-2" style="font-size: 10.5px;" onclick="document.getElementById('blockDatInput').click()">🧱 Load .DAT</button>
+                <button type="button" class="btn btn-outline-info py-0 px-2" style="font-size: 10.5px;" onclick="runBlockLeastSquares()">⚖️ Adjust</button>
+              </div>
+              <input type="file" id="blockDatInput" accept=".dat,.pts" class="d-none" onchange="handleBlockDatUpload(event)">
             </div>
-            <input type="file" id="blockDatInput" accept=".dat,.pts" style="display:none;" onchange="handleBlockDatUpload(event)">
+            <div id="blockSummaryBox" class="small text-secondary" style="font-size: 11px; line-height: 1.4;">
+              No NDCDB block .DAT loaded.
+            </div>
+            <div id="blockLsaSummaryBox" class="small text-light mt-1" style="font-size: 11px; line-height: 1.4;"></div>
           </div>
-          <div id="blockSummaryBox" style="font-size: 11px; color: #8a8d9b; line-height: 1.4;">
-            No NDCDB block .DAT loaded.
-          </div>
-          <div id="blockLsaSummaryBox" style="font-size: 11px; color: #cbd5e1; line-height: 1.4;"></div>
         </div>
       </div>
 
       <!-- Wrapper 1C: Cadastral CRS & Datum Fix -->
       <div id="crsDatumCardWrap">
-        <div class="section-title">
-          <span>Cadastral CRS &amp; Datum Fix</span>
-          <button type="button" id="pickDatumBtn" class="icon-btn" onclick="togglePickDatum()" title="Click a station on map to set as Fix">🎯 PICK FIX</button>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">Cadastral CRS &amp; Datum Fix</span>
+          <button type="button" id="pickDatumBtn" class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size: 10.5px;" onclick="togglePickDatum()" title="Click a station on map to set as Fix">🎯 PICK FIX</button>
         </div>
 
-        <div class="card-panel">
-          <label>Malaysian State Cadastral CRS</label>
-          <select id="crsSelect" onchange="onCrsChange()" style="margin-bottom: 10px;">
-            <option value="johor_gdm2000" selected>Johor Cassini (GDM2000)</option>
-            <option value="johor_kertau">Johor Cassini (Kertau 1948)</option>
-            <option value="selangor_gdm2000">Selangor &amp; KL Cassini (GDM2000)</option>
-            <option value="selangor_kertau">Selangor &amp; KL Cassini (Kertau 1948)</option>
-            <option value="perak_gdm2000">Perak Cassini (GDM2000)</option>
-            <option value="perak_kertau">Perak Cassini (Kertau 1948)</option>
-            <option value="kedah_gdm2000">Kedah &amp; Perlis Cassini (GDM2000)</option>
-            <option value="kedah_kertau">Kedah &amp; Perlis Cassini (Kertau 1948)</option>
-            <option value="penang_gdm2000">Penang Cassini (GDM2000)</option>
-            <option value="penang_kertau">Penang Cassini (Kertau 1948)</option>
-            <option value="n9_gdm2000">NS &amp; Melaka Cassini (GDM2000)</option>
-            <option value="n9_kertau">NS &amp; Melaka Cassini (Kertau 1948)</option>
-            <option value="pahang_gdm2000">Pahang Cassini (GDM2000)</option>
-            <option value="pahang_kertau">Pahang Cassini (Kertau 1948)</option>
-            <option value="kelantan_gdm2000">Kelantan Cassini (GDM2000)</option>
-            <option value="kelantan_kertau">Kelantan Cassini (Kertau 1948)</option>
-            <option value="terengganu_gdm2000">Terengganu Cassini (GDM2000)</option>
-            <option value="terengganu_kertau">Terengganu Cassini (Kertau 1948)</option>
-            <option value="custom">Custom WGS84 Lat/Long Fix</option>
-          </select>
+        <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+          <div class="card-body p-2">
+            <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Malaysian State Cadastral CRS</label>
+            <select class="form-select form-select-sm mb-2" id="crsSelect" onchange="onCrsChange()">
+              <option value="johor_gdm2000" selected>Johor Cassini (GDM2000)</option>
+              <option value="johor_kertau">Johor Cassini (Kertau 1948)</option>
+              <option value="selangor_gdm2000">Selangor &amp; KL Cassini (GDM2000)</option>
+              <option value="selangor_kertau">Selangor &amp; KL Cassini (Kertau 1948)</option>
+              <option value="perak_gdm2000">Perak Cassini (GDM2000)</option>
+              <option value="perak_kertau">Perak Cassini (Kertau 1948)</option>
+              <option value="kedah_gdm2000">Kedah &amp; Perlis Cassini (GDM2000)</option>
+              <option value="kedah_kertau">Kedah &amp; Perlis Cassini (Kertau 1948)</option>
+              <option value="penang_gdm2000">Penang Cassini (GDM2000)</option>
+              <option value="penang_kertau">Penang Cassini (Kertau 1948)</option>
+              <option value="n9_gdm2000">NS &amp; Melaka Cassini (GDM2000)</option>
+              <option value="n9_kertau">NS &amp; Melaka Cassini (Kertau 1948)</option>
+              <option value="pahang_gdm2000">Pahang Cassini (GDM2000)</option>
+              <option value="pahang_kertau">Pahang Cassini (Kertau 1948)</option>
+              <option value="kelantan_gdm2000">Kelantan Cassini (GDM2000)</option>
+              <option value="kelantan_kertau">Kelantan Cassini (Kertau 1948)</option>
+              <option value="terengganu_gdm2000">Terengganu Cassini (GDM2000)</option>
+              <option value="terengganu_kertau">Terengganu Cassini (Kertau 1948)</option>
+              <option value="custom">Custom WGS84 Lat/Long Fix</option>
+            </select>
 
-          <label>Fix Station ID</label>
-          <input type="text" id="initialStn" placeholder="e.g. 1 or 7" style="margin-bottom: 8px;">
+            <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Fix Station ID</label>
+            <input type="text" class="form-control form-control-sm mb-2" id="initialStn" placeholder="e.g. 1 or 7">
 
-          <div class="inline-inputs" style="margin-bottom: 8px;">
-            <div>
-              <label>Easting (X)</label>
-              <input type="number" step="0.001" id="datumE" placeholder="0.000">
-            </div>
-            <div>
-              <label>Northing (Y)</label>
-              <input type="number" step="0.001" id="datumN" placeholder="0.000">
-            </div>
-          </div>
-
-          <div id="customGpsBlock" style="display: none;">
-            <div class="inline-inputs" style="margin-bottom: 8px;">
-              <div>
-                <label>GPS Lat (°N)</label>
-                <input type="number" step="0.000001" id="datumLat" value="1.465500">
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Easting (X)</label>
+                <input type="number" step="0.001" class="form-control form-control-sm" id="datumE" placeholder="0.000">
               </div>
-              <div>
-                <label>GPS Long (°E)</label>
-                <input type="number" step="0.000001" id="datumLng" value="103.757800">
+              <div class="col-6">
+                <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Northing (Y)</label>
+                <input type="number" step="0.001" class="form-control form-control-sm" id="datumN" placeholder="0.000">
               </div>
             </div>
-          </div>
 
-          <button type="button" class="primary-btn btn-datum" onclick="addOrUpdateFixPoint()">🔺 Set / Shift Datum Fix Point</button>
+            <div id="customGpsBlock" style="display: none;">
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">GPS Lat (°N)</label>
+                  <input type="number" step="0.000001" class="form-control form-control-sm" id="datumLat" value="1.465500">
+                </div>
+                <div class="col-6">
+                  <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">GPS Long (°E)</label>
+                  <input type="number" step="0.000001" class="form-control form-control-sm" id="datumLng" value="103.757800">
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-sm btn-warning w-100 fw-bold text-dark" onclick="addOrUpdateFixPoint()">🔺 Set / Shift Datum Fix Point</button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- ===================================================================
+    <!-- =================================================================
          TAB 2: PARSED LINES & STATIONS VERIFICATION LOG
-         =================================================================== -->
-    <div id="tab-logs" class="tab-content" style="display: none;">
-      <div class="sub-tab-bar">
-        <button type="button" class="sub-tab-btn active" id="subTabLinesBtn" onclick="switchLogSubTab('lines')">
-          <span>📏 Lines</span>
-          <span class="count-pill" id="lineCountBadge">0</span>
+         ================================================================= -->
+    <div id="tab-logs" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
+      <div class="btn-group btn-group-sm w-100 mb-2" role="group">
+        <button type="button" class="sub-tab-btn btn btn-outline-info active" id="subTabLinesBtn" onclick="switchLogSubTab('lines')">
+          📏 Lines <span class="badge text-bg-dark ms-1" id="lineCountBadge">0</span>
         </button>
-        <button type="button" class="sub-tab-btn" id="subTabStnsBtn" onclick="switchLogSubTab('stns')">
-          <span>📍 Stations</span>
-          <span class="count-pill" id="stnCountBadge">0</span>
+        <button type="button" class="sub-tab-btn btn btn-outline-info" id="subTabStnsBtn" onclick="switchLogSubTab('stns')">
+          📍 Stations <span class="badge text-bg-dark ms-1" id="stnCountBadge">0</span>
         </button>
       </div>
 
       <div id="log-subview-lines">
-        <div class="inline-inputs" style="margin-bottom: 8px;">
-          <select id="filterLayerType" onchange="updateTable()">
-            <option value="">All Layers</option>
-            <option value="lot">New Lot Boundary (PA Red)</option>
-            <option value="traverse">Traverse (Terabas)</option>
-            <option value="tie">Radiation / Tie</option>
-            <option value="po">PO / Calc (Code 26/16)</option>
-            <option value="subdiv">Subdivision (Code 13/23)</option>
-          </select>
-          <select id="filterFromStn" onchange="updateTable()">
-            <option value="">All From</option>
-          </select>
-          <select id="filterToStn" onchange="updateTable()">
-            <option value="">All To</option>
-          </select>
+        <div class="row g-1 mb-2">
+          <div class="col-5">
+            <select class="form-select form-select-sm" id="filterLayerType" onchange="updateTable()">
+              <option value="">All Layers</option>
+              <option value="lot">Lot Boundary</option>
+              <option value="traverse">Traverse</option>
+              <option value="tie">Tie / Rad</option>
+              <option value="po">PO / Calc</option>
+              <option value="subdiv">Subdiv</option>
+            </select>
+          </div>
+          <div class="col-3">
+            <select class="form-select form-select-sm" id="filterFromStn" onchange="updateTable()">
+              <option value="">From</option>
+            </select>
+          </div>
+          <div class="col-4">
+            <select class="form-select form-select-sm" id="filterToStn" onchange="updateTable()">
+              <option value="">To</option>
+            </select>
+          </div>
         </div>
 
-        <div class="table-wrapper">
-          <table id="traverseTable">
-            <thead>
+        <div class="table-wrapper table-responsive border border-secondary-subtle rounded-2">
+          <table class="table table-dark table-hover table-sm align-middle mb-0" id="traverseTable" style="font-size: 11px;">
+            <thead class="table-active">
               <tr>
                 <th>From</th>
                 <th>To</th>
@@ -339,10 +396,10 @@
       </div>
 
       <div id="log-subview-stns" style="display: none;">
-        <input type="text" id="stnSearchFilter" placeholder="🔍 Filter Station ID or Mark (Pkt/BKL/BKB/BL)..." oninput="updateStnTable()" style="margin-bottom: 8px;">
-        <div class="table-wrapper">
-          <table id="stnTable">
-            <thead>
+        <input type="text" class="form-control form-control-sm mb-2" id="stnSearchFilter" placeholder="🔍 Filter Station ID or Mark (Pkt/BKL/BKB/BL)..." oninput="updateStnTable()">
+        <div class="table-wrapper table-responsive border border-secondary-subtle rounded-2">
+          <table class="table table-dark table-hover table-sm align-middle mb-0" id="stnTable" style="font-size: 11px;">
+            <thead class="table-active">
               <tr>
                 <th>STN</th>
                 <th>Mark</th>
@@ -357,259 +414,142 @@
       </div>
     </div>
 
-    <!-- ===================================================================
+    <!-- =================================================================
          TAB 3: AUTOMATED COGO & EQC AUDIT (FROM 16-ASCII PACKAGE)
-         =================================================================== -->
-    <div id="tab-cogo" class="tab-content" style="display: none;">
-      <div class="section-title">3A. Auto Lot Boundary Inverse &amp; Residuals</div>
-      <div class="card-panel" style="padding: 10px;">
-        <label>Select Lot (Auto-Loaded from .TPS / .BDY)</label>
-        <select id="cogoLotSelector" onchange="onCogoLotChange()" style="margin-bottom: 8px;">
-          <option value="">Upload a 16-ASCII file first</option>
-        </select>
-        <div id="cogoAutoLotTable"></div>
-      </div>
-
-      <div class="section-title">3B. Auto Traverse Misclosure &amp; LSA Check</div>
-      <div class="card-panel" style="padding: 10px;">
-        <div id="cogoTraverseSummary" style="font-size: 11px; color: #b5b8c5; line-height: 1.5;">
-          Awaiting 16-ASCII survey upload...
+         ================================================================= -->
+    <div id="tab-cogo" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
+      <div class="text-uppercase fw-bold text-info mb-1" style="font-size: 11px; letter-spacing: 0.5px;">3A. Auto Lot Boundary Inverse &amp; Residuals</div>
+      <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
+        <div class="card-body p-2">
+          <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Select Lot (Auto-Loaded from .TPS / .BDY)</label>
+          <select class="form-select form-select-sm mb-2" id="cogoLotSelector" onchange="onCogoLotChange()">
+            <option value="">Upload a 16-ASCII file first</option>
+          </select>
+          <div id="cogoAutoLotTable"></div>
         </div>
       </div>
 
-      <div class="section-title">3C. Auto PO &amp; Subdivision Computed Lines</div>
-      <div class="card-panel" style="padding: 10px;">
-        <div id="missingLineResult" style="font-size: 11px; color: #b5b8c5; line-height: 1.4;">
-          Awaiting 16-ASCII survey upload...
-        </div>
-      </div>
-
-      <div class="section-title">3D. Auto Road Reserve Width Check</div>
-      <div class="card-panel" style="padding: 10px;">
-        <div id="secantResult" style="font-size: 11px; color: #b5b8c5; line-height: 1.4;">
-          Awaiting 16-ASCII survey upload...
-        </div>
-      </div>
-
-      <div class="section-title">3E. Auto Lot Area Audit &amp; Unit Converter</div>
-      <div class="card-panel" style="padding: 10px;">
-        <div id="cogoAreaAuditNote" style="font-size: 11px; color: #b5b8c5; margin-bottom: 8px; line-height: 1.4;"></div>
-        <div class="inline-inputs" style="margin-bottom: 6px;">
-          <div>
-            <label>Meter Persegi (m²)</label>
-            <input type="number" step="0.001" id="areaSqM" oninput="convertAreaFrom('sqm')">
-          </div>
-          <div>
-            <label>Hektar (ha)</label>
-            <input type="number" step="0.0001" id="areaHa" oninput="convertAreaFrom('ha')">
-          </div>
-        </div>
-        <div class="inline-inputs">
-          <div>
-            <label>Ekar (ac)</label>
-            <input type="number" step="0.0001" id="areaAcre" oninput="convertAreaFrom('acre')">
-          </div>
-          <div>
-            <label>Kaki Persegi (ft²)</label>
-            <input type="number" step="0.01" id="areaSqFt" oninput="convertAreaFrom('sqft')">
+      <div class="text-uppercase fw-bold text-info mb-1" style="font-size: 11px; letter-spacing: 0.5px;">3B. Auto Traverse Misclosure &amp; LSA Check</div>
+      <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
+        <div class="card-body p-2">
+          <div id="cogoTraverseSummary" class="small text-secondary" style="font-size: 11px; line-height: 1.5;">
+            Awaiting 16-ASCII survey upload...
           </div>
         </div>
       </div>
 
-      <div class="section-title">3F. Quick 2-Station Join (Optional)</div>
-      <div class="card-panel" style="padding: 10px;">
-        <div class="inline-inputs" style="margin-bottom: 6px;">
-          <select id="cogoStnA" onchange="onCogoStationSelect('A')"><option value="">-- From Stn --</option></select>
-          <select id="cogoStnB" onchange="onCogoStationSelect('B')"><option value="">-- To Stn --</option></select>
+      <div class="text-uppercase fw-bold text-info mb-1" style="font-size: 11px; letter-spacing: 0.5px;">3C. Auto PO &amp; Subdivision Computed Lines</div>
+      <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
+        <div class="card-body p-2">
+          <div id="missingLineResult" class="small text-secondary" style="font-size: 11px; line-height: 1.4;">
+            Awaiting 16-ASCII survey upload...
+          </div>
         </div>
-        <input type="hidden" id="cogoE1"><input type="hidden" id="cogoN1">
-        <input type="hidden" id="cogoE2"><input type="hidden" id="cogoN2">
-        <div id="cogoInverseResult" style="font-size: 11px; color: #b5b8c5; line-height: 1.4;">
-          Pick any two stations to check direct bearing &amp; distance.
+      </div>
+
+      <div class="text-uppercase fw-bold text-info mb-1" style="font-size: 11px; letter-spacing: 0.5px;">3D. Auto Road Reserve Width Check</div>
+      <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
+        <div class="card-body p-2">
+          <div id="secantResult" class="small text-secondary" style="font-size: 11px; line-height: 1.4;">
+            Awaiting 16-ASCII survey upload...
+          </div>
+        </div>
+      </div>
+
+      <div class="text-uppercase fw-bold text-info mb-1" style="font-size: 11px; letter-spacing: 0.5px;">3E. Auto Lot Area Audit &amp; Unit Converter</div>
+      <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
+        <div class="card-body p-2">
+          <div id="cogoAreaAuditNote" class="small text-secondary mb-2" style="font-size: 11px; line-height: 1.4;"></div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Meter Persegi (m²)</label>
+              <input type="number" step="0.001" class="form-control form-control-sm" id="areaSqM" oninput="convertAreaFrom('sqm')">
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Hektar (ha)</label>
+              <input type="number" step="0.0001" class="form-control form-control-sm" id="areaHa" oninput="convertAreaFrom('ha')">
+            </div>
+          </div>
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Ekar (ac)</label>
+              <input type="number" step="0.0001" class="form-control form-control-sm" id="areaAcre" oninput="convertAreaFrom('acre')">
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Kaki Persegi (ft²)</label>
+              <input type="number" step="0.01" class="form-control form-control-sm" id="areaSqFt" oninput="convertAreaFrom('sqft')">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-uppercase fw-bold text-info mb-1" style="font-size: 11px; letter-spacing: 0.5px;">3F. Quick 2-Station Join (Optional)</div>
+      <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+        <div class="card-body p-2">
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <select class="form-select form-select-sm" id="cogoStnA" onchange="onCogoStationSelect('A')"><option value="">-- From Stn --</option></select>
+            </div>
+            <div class="col-6">
+              <select class="form-select form-select-sm" id="cogoStnB" onchange="onCogoStationSelect('B')"><option value="">-- To Stn --</option></select>
+            </div>
+          </div>
+          <input type="hidden" id="cogoE1"><input type="hidden" id="cogoN1">
+          <input type="hidden" id="cogoE2"><input type="hidden" id="cogoN2">
+          <div id="cogoInverseResult" class="small text-secondary" style="font-size: 11px; line-height: 1.4;">
+            Pick any two stations to check direct bearing &amp; distance.
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="panel-footer-watermark">Copyright © CPDG Johor</div>
-  </div>
+    <div class="panel-footer-watermark mt-auto text-center py-1 small text-secondary border-top border-secondary-subtle">
+      Copyright © CPDG Johor
+    </div>
+  </aside>
 
-  <!-- Resizer Gutter -->
-  <div class="resizer" id="dragResizer" title="Drag left/right to resize sidebar"></div>
-
-  <!-- Leaflet Map Viewport -->
-  <div class="canvas-container" id="canvasParent">
+  <!-- CENTER MAP VIEWPORT -->
+  <main id="mapViewport" class="canvas-container flex-grow-1 position-relative">
     <div class="pick-banner" id="pickBanner">🎯 CLICK ANY STATION NODE ON MAP TO SET AS DATUM FIX</div>
 
+    <!-- Floating Re-open Pills when Sidebars are Collapsed -->
+    <button type="button" id="showLeftSidebarBtn" class="btn btn-sm btn-dark border-info text-info shadow floating-sidebar-pill pill-left" onclick="toggleLeftSidebar(true)" style="display: none;">
+      🛠️ Tools »
+    </button>
+    <button type="button" id="showRightSidebarBtn" class="btn btn-sm btn-dark border-info text-info shadow floating-sidebar-pill pill-right" onclick="toggleRightSidebar(true)" style="display: none;">
+      « 🗺️ Layers
+    </button>
+
+    <!-- Compact Map Navigation Toolbar -->
     <div class="toolbar">
-      <div class="dropdown-container">
-        <button class="tool-btn" onclick="toggleDropdown(event, 'basemapDropdownMenu')" title="Select Grid or Basemap">🗺️ Map / Grid ▾</button>
-        <div class="dropdown-menu" id="basemapDropdownMenu">
-          <div class="dropdown-header">CAD &amp; Plan Sheets</div>
-          <label class="radio-item">
-            <input type="radio" name="basemapRadio" value="none" checked onchange="setBasemap(this.value)">
-            <span>⬛ CAD Dark Grid</span>
-          </label>
-          <label class="radio-item">
-            <input type="radio" name="basemapRadio" value="pelan_akui" onchange="setBasemap(this.value)">
-            <span>📄 Light Sheet (White)</span>
-          </label>
-
-          <div class="dropdown-header">Satellite &amp; Streets</div>
-          <label class="radio-item">
-            <input type="radio" name="basemapRadio" value="google_sat" onchange="setBasemap(this.value)">
-            <span>Google Satellite Hybrid</span>
-          </label>
-          <label class="radio-item">
-            <input type="radio" name="basemapRadio" value="esri_sat" onchange="setBasemap(this.value)">
-            <span>Esri World Imagery</span>
-          </label>
-          <label class="radio-item">
-            <input type="radio" name="basemapRadio" value="google_streets" onchange="setBasemap(this.value)">
-            <span>Google Streets</span>
-          </label>
-          <label class="radio-item">
-            <input type="radio" name="basemapRadio" value="osm" onchange="setBasemap(this.value)">
-            <span>OpenStreetMap</span>
-          </label>
-
-          <div class="toggle-slider-wrap">
-            <span>Opacity:</span>
-            <input type="range" id="basemapOpacity" min="10" max="100" value="85" oninput="changeBasemapOpacity(this.value)">
-          </div>
-        </div>
-      </div>
-
-      <div class="dropdown-container">
-        <button class="tool-btn" onclick="toggleDropdown(event, 'viewDropdownMenu')" title="Toggle Layers & Labels">👁️ View ▾</button>
-        <div class="dropdown-menu" id="viewDropdownMenu" style="min-width: 245px;">
-          <div class="dropdown-header">Line Layers</div>
-          <label class="toggle-item">
-            <span>🧱 Base NDCDB Block (.DAT)</span>
-            <input type="checkbox" id="showBlockLayerToggle" checked onchange="renderMapLayers()">
-          </label>
-          <label class="toggle-item">
-            <span>🔴 New Lot Boundary (PA Red)</span>
-            <input type="checkbox" id="showLotLayerToggle" checked onchange="renderMapLayers()">
-          </label>
-          <label class="toggle-item">
-            <span>🔵 Traverse Loop (Terabas)</span>
-            <input type="checkbox" id="showTraverseLayerToggle" checked onchange="renderMapLayers()">
-          </label>
-          <label class="toggle-item">
-            <span>⚪ Radiation / Tie Shots</span>
-            <input type="checkbox" id="showTieLayerToggle" checked onchange="renderMapLayers()">
-          </label>
-          <label class="toggle-item">
-            <span>🟠 PO / Calc Lines (Code 26/16)</span>
-            <input type="checkbox" id="showPoLayerToggle" checked onchange="renderMapLayers()">
-          </label>
-          <label class="toggle-item">
-            <span>🟢 Subdivision Lines (Code 13/23)</span>
-            <input type="checkbox" id="showSubdivLayerToggle" checked onchange="renderMapLayers()">
-          </label>
-
-          <div class="dropdown-header">Labels &amp; Legend</div>
-          <label class="toggle-item">
-            <span>Bearing / Distance Text</span>
-            <input type="checkbox" id="showLineDataToggle" checked onchange="renderMapLayers()">
-          </label>
-          <label class="toggle-item">
-            <span>Rotate Labels Along Line</span>
-            <input type="checkbox" id="paAlignedLabelsToggle" checked onchange="renderMapLayers()">
-          </label>
-          <label class="toggle-item">
-            <span>STN / Stone IDs</span>
-            <input type="checkbox" id="showStnLabelsToggle" checked onchange="renderMapLayers()">
-          </label>
-          <label class="toggle-item">
-            <span>Map Legend</span>
-            <input type="checkbox" id="showLegendToggle" checked onchange="toggleLegendVisibility(this.checked)">
-          </label>
-        </div>
-      </div>
-
-      <button class="tool-btn" onclick="zoomIn()">Zoom +</button>
-      <button class="tool-btn" onclick="zoomOut()">Zoom −</button>
-      <button class="tool-btn" onclick="zoomExtents()">Fit View</button>
-      <button class="tool-btn" onclick="clearAllJobData()" style="color: #ff5566;">🗑️ Clear</button>
-
-      <div class="dropdown-container">
-        <button class="tool-btn" onclick="toggleDropdown(event, 'styleDropdownMenu')" title="Customize Line & Text Styling">⚙️ Plot Style ▾</button>
-        <button class="tool-btn" onclick="togglePaTiffDrawer()" title="Open Pelan Akui (.TIFF / .PDF) Viewer & Map Overlay" style="color: #ffea00;">📄 PA .TIFF</button>
-        <button class="tool-btn" onclick="toggleGeminiDrawer()" title="Ask Gemini Cadastral Assistant" style="color: #7dd3fc; border-color: rgba(125, 211, 252, 0.45);">✨ Ask Gemini</button>
-        <div class="dropdown-menu" id="styleDropdownMenu" style="min-width: 265px; padding: 10px 12px;" onclick="event.stopPropagation()">
-          <div class="dropdown-header" style="margin-top: 0;">Target Layer</div>
-          <select id="styleTargetLayer" onchange="syncPlotStyleUI()" style="margin-bottom: 8px; font-size: 11px; padding: 5px;">
-            <option value="lot">🔴 Lot Boundary (PA Red)</option>
-            <option value="traverse">🔵 Traverse Loop (Terabas)</option>
-            <option value="tie">⚪ Radiation / Tie Shots</option>
-            <option value="po">🟠 PO / Calc Lines</option>
-            <option value="subdiv">🟢 Subdivision Lines</option>
-          </select>
-
-          <div class="dropdown-header">Line Appearance</div>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 12px;">
-            <span>1. Line Color</span>
-            <input type="color" id="styleLineColor" value="#ff4d4d" oninput="updatePlotStyleFromUI()" style="width: 44px; height: 24px; border: none; background: transparent; cursor: pointer;">
-          </div>
-
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 12px;">
-            <span>2. Line Type</span>
-            <select id="styleLineType" onchange="updatePlotStyleFromUI()" style="width: 125px; font-size: 11px; padding: 4px;">
-              <option value="solid">Solid (———)</option>
-              <option value="dashed">Dashed (- - -)</option>
-              <option value="dotted">Dotted (· · · ·)</option>
-              <option value="dashdot">Dash-Dot (- · -)</option>
-            </select>
-          </div>
-
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px;">
-            <span>3. Line Weight (<b id="styleLineWeightVal">2.8</b>px)</span>
-            <input type="range" id="styleLineWeight" min="0.5" max="7" step="0.5" value="2.8" oninput="updatePlotStyleFromUI()" style="width: 110px;">
-          </div>
-
-          <div class="dropdown-header">Label Typography (Global)</div>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 12px;">
-            <span>4. Text Color</span>
-            <div style="display: flex; align-items: center; gap: 6px;">
-              <label style="font-size: 10px; color: #8a8d9b; display: flex; align-items: center; gap: 3px; margin: 0;">
-                <input type="checkbox" id="styleTextAutoToggle" checked onchange="updatePlotStyleFromUI()"> Auto
-              </label>
-              <input type="color" id="styleTextColor" value="#ffffff" oninput="document.getElementById('styleTextAutoToggle').checked=false; updatePlotStyleFromUI()" style="width: 38px; height: 22px; border: none; background: transparent; cursor: pointer;">
-            </div>
-          </div>
-
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 12px;">
-            <span>5. Text Size (<b id="styleTextSizeVal">11</b>px)</span>
-            <input type="range" id="styleTextSize" min="8" max="18" step="1" value="11" oninput="updatePlotStyleFromUI()" style="width: 110px;">
-          </div>
-
-          <button type="button" class="primary-btn btn-secondary" style="margin-top: 0; padding: 5px; font-size: 11px;" onclick="resetPlotStyles()">↺ Reset Default Styles</button>
-        </div>
-      </div>
+      <button type="button" class="tool-btn" onclick="zoomIn()" title="Zoom In">Zoom +</button>
+      <button type="button" class="tool-btn" onclick="zoomOut()" title="Zoom Out">Zoom −</button>
+      <button type="button" class="tool-btn" onclick="zoomExtents()" title="Fit Survey Extents">Fit View</button>
+      <button type="button" class="tool-btn" onclick="clearAllJobData()" style="color: #ff5566;" title="Clear All Survey Data">🗑️ Clear</button>
     </div>
 
     <div id="cadMap"></div>
 
+    <!-- Station / Line Inspector Toast -->
     <div class="inspector-toast" id="inspectorToast">
       <div style="font-weight: 800; color: #00f2ff; margin-bottom: 6px; text-transform: uppercase;" id="toastTitle">Station Inspector</div>
       <div id="toastBody" style="color: #ffffff; line-height: 1.5; font-size: 12px; margin-bottom: 8px;"></div>
-      <button type="button" id="toastDatumBtn" class="primary-btn btn-datum" style="padding: 5px; font-size: 11px; margin-top: 0;">Set as Datum Fix</button>
+      <button type="button" id="toastDatumBtn" class="btn btn-sm btn-warning w-100 fw-bold text-dark">Set as Datum Fix</button>
     </div>
 
-    <!-- Floating Pelan Akui (.TIFF / .PDF) Multi-Plan Viewer & Map Overlay -->
-    <div id="paTiffDrawer" style="display: none; position: absolute; top: 54px; right: 14px; width: 400px; max-width: 92vw; height: 515px; background: rgba(16, 19, 28, 0.96); border: 1px solid #2e3346; border-radius: 8px; z-index: 950; flex-direction: column; box-shadow: 0 12px 32px rgba(0,0,0,0.65); backdrop-filter: blur(8px);">
+    <!-- Floating Pelan Akui Georeferencer (.TIFF / .PDF) Drawer -->
+    <div id="paTiffDrawer" class="floating-tool-drawer" style="display: none; top: 52px; right: 14px; width: 400px; max-width: 92vw; height: 515px;">
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #262936; background: #141824; border-radius: 8px 8px 0 0;">
-        <span style="font-weight: 800; font-size: 12px; color: #ffea00;">📄 PELAN AKUI MULTI-PLAN CHECKER</span>
+        <span style="font-weight: 800; font-size: 12px; color: #ffea00;">📐 PELAN AKUI GEOREFERENCER</span>
         <div style="display: flex; gap: 5px;">
           <button type="button" class="icon-btn" onclick="document.getElementById('paTiffFileInput').click()" title="Add one or more PA .TIFF / .PDF files">➕ Add PA(s)</button>
           <button type="button" class="icon-btn" onclick="togglePaTiffDrawer(false)">✕</button>
         </div>
-        <input type="file" id="paTiffFileInput" accept=".tif,.tiff,.pdf,.png,.jpg,.jpeg" multiple style="display: none;" onchange="handlePaTiffFileSelect(event)">
+        <input type="file" id="paTiffFileInput" accept=".tif,.tiff,.pdf,.png,.jpg,.jpeg" multiple class="d-none" onchange="handlePaTiffFileSelect(event)">
       </div>
 
       <div style="display: flex; gap: 5px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #222634; background: #10131c;">
-        <select id="paPlanSelector" onchange="selectActivePaPlan(this.value)" style="flex: 1; font-size: 11px; padding: 4px 6px;">
+        <select id="paPlanSelector" onchange="selectActivePaPlan(this.value)" class="form-select form-select-sm" style="font-size: 11px;">
           <option value="">-- No PA Plans Loaded --</option>
         </select>
         <button type="button" class="icon-btn" style="color: #ff5566; border-color: #ff5566;" onclick="removeActivePaPlan()" title="Remove selected PA plan">🗑️</button>
@@ -645,7 +585,7 @@
           <label style="display: flex; align-items: center; gap: 4px; margin: 0; font-size: 11px;">
             <input type="checkbox" id="paOverlayVisibleToggle" checked onchange="toggleActivePaOverlay(this.checked)"> Show
           </label>
-          <select id="paDrawOrderSelect" onchange="setPaOverlayDrawOrder(this.value)" style="font-size: 10.5px; padding: 3px 5px; width: 148px;" title="Control whether PA plans draw below or above your survey lines">
+          <select id="paDrawOrderSelect" onchange="setPaOverlayDrawOrder(this.value)" class="form-select form-select-sm" style="font-size: 10.5px; width: 148px;">
             <option value="below" selected>Layer: PA Below Survey</option>
             <option value="above">Layer: PA Above Survey</option>
             <option value="multiply">Layer: Above (Transparent Ink)</option>
@@ -658,8 +598,8 @@
 
         <div style="border-top: 1px solid #222634; padding-top: 6px;">
           <div style="display: flex; gap: 4px; margin-bottom: 4px;">
-            <input type="text" id="paCheckBgInput" placeholder="PA Bg (e.g. 316.4730)" oninput="comparePaLineWithSurvey()" style="padding: 4px 6px; font-size: 11px;">
-            <input type="number" step="0.001" id="paCheckDistInput" placeholder="PA Dist (m)" oninput="comparePaLineWithSurvey()" style="padding: 4px 6px; font-size: 11px;">
+            <input type="text" id="paCheckBgInput" class="form-control form-control-sm" placeholder="PA Bg (e.g. 316.4730)" oninput="comparePaLineWithSurvey()" style="font-size: 11px;">
+            <input type="number" step="0.001" id="paCheckDistInput" class="form-control form-control-sm" placeholder="PA Dist (m)" oninput="comparePaLineWithSurvey()" style="font-size: 11px;">
           </div>
           <div id="paCheckDiffResult" style="font-size: 10.5px; color: #8a8d9b; line-height: 1.35;">
             Click a line on map &amp; type PA bearing/dist to check difference.
@@ -669,7 +609,7 @@
     </div>
 
     <!-- Floating Embedded Gemini Cadastral Assistant Drawer -->
-    <div id="geminiAssistantDrawer" style="display: none; position: absolute; top: 54px; right: 14px; width: 390px; max-width: 92vw; height: 500px; background: rgba(14, 18, 28, 0.97); border: 1px solid #2c354d; border-radius: 8px; z-index: 960; flex-direction: column; box-shadow: 0 14px 36px rgba(0,0,0,0.7); backdrop-filter: blur(10px);">
+    <div id="geminiAssistantDrawer" class="floating-tool-drawer" style="display: none; top: 52px; right: 14px; width: 390px; max-width: 92vw; height: 500px;">
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #242b3d; background: linear-gradient(90deg, #131b2e, #1a233a); border-radius: 8px 8px 0 0;">
         <span style="font-weight: 800; font-size: 12px; color: #7dd3fc;">✨ GEMINI CADASTRAL CO-PILOT</span>
         <div style="display: flex; gap: 5px;">
@@ -680,14 +620,14 @@
       </div>
 
       <div id="geminiSettingsBar" style="display: none; padding: 8px 10px; background: #101522; border-bottom: 1px solid #242b3d; font-size: 11px;">
-        <label style="margin-bottom: 3px; color: #7dd3fc;">Gemini API Key (Stored Locally in Browser)</label>
-        <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..." style="margin-bottom: 6px; padding: 5px 7px; font-size: 11px;">
+        <label class="form-label small text-info mb-1">Gemini API Key (Stored Locally in Browser)</label>
+        <input type="password" id="geminiApiKeyInput" class="form-control form-control-sm mb-2" placeholder="AIzaSy...">
         <div style="display: flex; gap: 5px; align-items: center;">
-          <select id="geminiModelSelect" style="flex: 1; padding: 4px 6px; font-size: 11px;">
+          <select id="geminiModelSelect" class="form-select form-select-sm">
             <option value="gemini-3.5-flash-lite" selected>Gemini 3.5 Flash-Lite (Fast)</option>
             <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Deep Reasoning)</option>
           </select>
-          <button type="button" class="icon-btn" style="background: #0284c7; color: #fff; border-color: #0284c7;" onclick="saveGeminiSettings()">Save</button>
+          <button type="button" class="btn btn-sm btn-info text-dark fw-bold" onclick="saveGeminiSettings()">Save</button>
         </div>
       </div>
 
@@ -709,70 +649,14 @@
           <input type="checkbox" id="geminiIncludePaCheckbox" checked> Attach active Pelan Akui image to question
         </label>
         <div style="display: flex; gap: 5px;">
-          <input type="text" id="geminiPromptInput" placeholder="Ask Gemini about this survey or PA..." onkeydown="if(event.key==='Enter') submitGeminiPrompt()" style="flex: 1; padding: 6px 8px; font-size: 11.5px;">
-          <button type="button" class="icon-btn" style="background: #0284c7; color: #fff; border-color: #0284c7; padding: 0 10px;" onclick="submitGeminiPrompt()">Send</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="map-legend" id="mapLegend">
-      <div class="legend-header" onclick="toggleLegendCollapse()" title="Click to expand/collapse legend">
-        <span>🗺️ SURVEY LEGEND</span>
-        <span id="legendCollapseIcon">▾</span>
-      </div>
-      <div class="legend-body" id="mapLegendBody">
-        <div class="legend-section">Observation Lines</div>
-        <div class="legend-row">
-          <span class="leg-line" style="background:#b45309;"></span>
-          <span>Base NDCDB Block (.DAT)</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-line leg-line-pa-red"></span>
-          <span>New Lot Boundary (Auto / Picked)</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-line leg-line-cyan"></span>
-          <span>Traverse Loop (Pkt → Pkt)</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-line leg-line-tie-dash"></span>
-          <span>Radiation / Tie Shot</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-line leg-line-green"></span>
-          <span>Subdivision Line (Code 13/23)</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-line leg-line-amber-dash"></span>
-          <span>PO / Calc Line (Code 26/16/24)</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-line leg-line-magenta"></span>
-          <span>Selected Line</span>
-        </div>
-
-        <div class="legend-section">Stations &amp; Marks</div>
-        <div class="legend-row">
-          <span class="leg-sym leg-sym-fix">▲</span>
-          <span>Datum Fix Point (FIX)</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-sym leg-sym-bkl">○</span>
-          <span>Batu Konkrit Lama / BL / PpBL</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-sym leg-sym-bkb">●</span>
-          <span>Batu Konkrit Baru (BKB)</span>
-        </div>
-        <div class="legend-row">
-          <span class="leg-sym leg-sym-pkt">●</span>
-          <span>Traverse Piket (Pkt)</span>
+          <input type="text" id="geminiPromptInput" class="form-control form-control-sm" placeholder="Ask Gemini about this survey or PA..." onkeydown="if(event.key==='Enter') submitGeminiPrompt()">
+          <button type="button" class="btn btn-sm btn-info text-dark fw-bold px-3" onclick="submitGeminiPrompt()">Send</button>
         </div>
       </div>
     </div>
 
     <!-- Floating 2D Least Squares Adjustment Legend (Auto-Shown on Block LSA) -->
-    <div id="lsaMapLegend" style="display: none; position: absolute; bottom: 28px; right: 265px; width: 230px; background: rgba(14, 18, 28, 0.94); border: 1px solid #2e364f; border-radius: 6px; z-index: 900; font-family: sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.65); backdrop-filter: blur(6px);">
+    <div id="lsaMapLegend" style="display: none; position: absolute; bottom: 28px; left: 14px; width: 230px; background: rgba(14, 18, 28, 0.94); border: 1px solid #2e364f; border-radius: 6px; z-index: 900; font-family: sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.65); backdrop-filter: blur(6px);">
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #141824; border-bottom: 1px solid #242a3b; border-radius: 6px 6px 0 0; font-size: 10.5px; font-weight: 800; color: #00f2ff;">
         <span>⚖️ BLOCK LSA LEGEND</span>
         <button type="button" onclick="document.getElementById('lsaMapLegend').style.display='none'" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:11px; padding:0;">✕</button>
@@ -799,118 +683,421 @@
       </div>
     </div>
 
-    <div class="instructions">Drag: Pan | Scroll: Zoom | Click Station or Line to Inspect | ESC: Clear</div>
+    <div class="instructions d-none d-md-block">Drag: Pan | Scroll: Zoom | Click Station or Line to Inspect | ESC: Clear</div>
     <div class="canvas-copyright" id="canvasCopyright">Copyright © CPDG Johor</div>
+  </main>
+
+  <!-- RIGHT SIDEBAR: MAP LAYERS & PLOT STYLE -->
+  <aside id="rightSidebar" class="bootleaf-sidebar sidebar-right d-flex flex-column">
+    <div class="sidebar-header d-flex align-items-center justify-content-between px-3 py-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleRightSidebar(false)" title="Collapse Map Layers Sidebar">»</button>
+      <span class="fw-bold text-info text-uppercase" style="font-size: 11.5px; letter-spacing: 0.6px;">🗺️ Map Layers</span>
+    </div>
+
+    <div class="p-3 overflow-y-auto flex-grow-1 d-flex flex-column gap-3">
+
+      <!-- Card 1: Base Maps & Grid -->
+      <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+        <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-black bg-opacity-25" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#collapseBasemaps">
+          <span class="fw-bold text-info text-uppercase" style="font-size: 10.5px;">1. Base Map &amp; Grid</span>
+          <span class="text-secondary small">▾</span>
+        </div>
+        <div id="collapseBasemaps" class="collapse show">
+          <div class="card-body p-2 small">
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="radio" name="basemapRadio" id="bmNone" value="none" checked onchange="setBasemap(this.value)">
+              <label class="form-check-label" for="bmNone">⬛ CAD Dark Grid</label>
+            </div>
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="radio" name="basemapRadio" id="bmPa" value="pelan_akui" onchange="setBasemap(this.value)">
+              <label class="form-check-label" for="bmPa">📄 Light Sheet (White)</label>
+            </div>
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="radio" name="basemapRadio" id="bmGoogleSat" value="google_sat" onchange="setBasemap(this.value)">
+              <label class="form-check-label" for="bmGoogleSat">🛰️ Google Satellite Hybrid</label>
+            </div>
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="radio" name="basemapRadio" id="bmEsriSat" value="esri_sat" onchange="setBasemap(this.value)">
+              <label class="form-check-label" for="bmEsriSat">🌍 Esri World Imagery</label>
+            </div>
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="radio" name="basemapRadio" id="bmGoogleStr" value="google_streets" onchange="setBasemap(this.value)">
+              <label class="form-check-label" for="bmGoogleStr">🛣️ Google Streets</label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="basemapRadio" id="bmOsm" value="osm" onchange="setBasemap(this.value)">
+              <label class="form-check-label" for="bmOsm">🗺️ OpenStreetMap</label>
+            </div>
+            <div class="d-flex align-items-center justify-content-between pt-1 border-top border-secondary-subtle">
+              <span class="text-secondary" style="font-size: 10.5px;">Basemap Opacity</span>
+              <input type="range" id="basemapOpacity" min="10" max="100" value="85" oninput="changeBasemapOpacity(this.value)" style="width: 110px;">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Cadastral Overlays & Annotations -->
+      <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+        <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-black bg-opacity-25" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#collapseOverlays">
+          <span class="fw-bold text-info text-uppercase" style="font-size: 10.5px;">2. Survey Overlays &amp; Labels</span>
+          <span class="text-secondary small">▾</span>
+        </div>
+        <div id="collapseOverlays" class="collapse show">
+          <div class="card-body p-2 small d-flex flex-column gap-1">
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="showBlockLayerToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="showBlockLayerToggle">🧱 Base NDCDB Block (.DAT)</label>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="showLotLayerToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="showLotLayerToggle">🔴 New Lot Boundary (PA Red)</label>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="showTraverseLayerToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="showTraverseLayerToggle">🔵 Traverse Loop (Terabas)</label>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="showTieLayerToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="showTieLayerToggle">⚪ Radiation / Tie Shots</label>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="showPoLayerToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="showPoLayerToggle">🟠 PO / Calc Lines (Code 26/16)</label>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="showSubdivLayerToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="showSubdivLayerToggle">🟢 Subdivision Lines (Code 13/23)</label>
+            </div>
+
+            <hr class="my-1 border-secondary-subtle">
+
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="showLineDataToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="showLineDataToggle">Bearing / Distance Text</label>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="paAlignedLabelsToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="paAlignedLabelsToggle">Rotate Labels Along Line</label>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="showStnLabelsToggle" checked onchange="renderMapLayers()">
+              <label class="form-check-label" for="showStnLabelsToggle">STN / Stone IDs</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Live Plot Style Controls -->
+      <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+        <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-black bg-opacity-25" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#collapsePlotStyle">
+          <span class="fw-bold text-info text-uppercase" style="font-size: 10.5px;">3. ⚙️ Plot Style</span>
+          <span class="text-secondary small">▾</span>
+        </div>
+        <div id="collapsePlotStyle" class="collapse show">
+          <div class="card-body p-2 small">
+            <label class="form-label text-secondary mb-1" style="font-size: 10.5px;">Target Layer</label>
+            <select id="styleTargetLayer" class="form-select form-select-sm mb-2" onchange="syncPlotStyleUI()" style="font-size: 11px;">
+              <option value="lot">🔴 Lot Boundary (PA Red)</option>
+              <option value="traverse">🔵 Traverse Loop (Terabas)</option>
+              <option value="tie">⚪ Radiation / Tie Shots</option>
+              <option value="po">🟠 PO / Calc Lines</option>
+              <option value="subdiv">🟢 Subdivision Lines</option>
+            </select>
+
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span>Line Color</span>
+              <input type="color" id="styleLineColor" value="#ff4d4d" oninput="updatePlotStyleFromUI()" style="width: 42px; height: 22px; border: none; background: transparent; cursor: pointer;">
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span>Line Type</span>
+              <select id="styleLineType" class="form-select form-select-sm" onchange="updatePlotStyleFromUI()" style="width: 122px; font-size: 11px;">
+                <option value="solid">Solid (———)</option>
+                <option value="dashed">Dashed (- - -)</option>
+                <option value="dotted">Dotted (· · · ·)</option>
+                <option value="dashdot">Dash-Dot (- · -)</option>
+              </select>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span>Weight (<b id="styleLineWeightVal">2.8</b>px)</span>
+              <input type="range" id="styleLineWeight" min="0.5" max="7" step="0.5" value="2.8" oninput="updatePlotStyleFromUI()" style="width: 105px;">
+            </div>
+
+            <hr class="my-1 border-secondary-subtle">
+
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span>Text Color</span>
+              <div class="d-flex align-items-center gap-1">
+                <label class="form-check-label text-secondary" style="font-size: 10px;">
+                  <input type="checkbox" id="styleTextAutoToggle" checked onchange="updatePlotStyleFromUI()"> Auto
+                </label>
+                <input type="color" id="styleTextColor" value="#ffffff" oninput="document.getElementById('styleTextAutoToggle').checked=false; updatePlotStyleFromUI()" style="width: 34px; height: 20px; border: none; background: transparent; cursor: pointer;">
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span>Font Size (<b id="styleTextSizeVal">11</b>px)</span>
+              <input type="range" id="styleTextSize" min="8" max="18" step="1" value="11" oninput="updatePlotStyleFromUI()" style="width: 105px;">
+            </div>
+
+            <button type="button" class="btn btn-sm btn-outline-secondary w-100" style="font-size: 10.5px;" onclick="resetPlotStyles()">↺ Reset Default Styles</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4: Cadastral Legend -->
+      <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+        <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-black bg-opacity-25" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#collapseLegend">
+          <span class="fw-bold text-info text-uppercase" style="font-size: 10.5px;">4. Cadastral Legend</span>
+          <span class="text-secondary small">▾</span>
+        </div>
+        <div id="collapseLegend" class="collapse show">
+          <div class="card-body p-2" style="font-size: 10.5px;">
+            <div class="legend-row"><span class="leg-line" style="background:#b45309;"></span><span>Base NDCDB Block (.DAT)</span></div>
+            <div class="legend-row"><span class="leg-line leg-line-pa-red"></span><span>New Lot Boundary (PA Red)</span></div>
+            <div class="legend-row"><span class="leg-line leg-line-cyan"></span><span>Traverse Loop (Pkt → Pkt)</span></div>
+            <div class="legend-row"><span class="leg-line leg-line-tie-dash"></span><span>Radiation / Tie Shot</span></div>
+            <div class="legend-row"><span class="leg-line leg-line-green"></span><span>Subdivision Line (Code 13/23)</span></div>
+            <div class="legend-row"><span class="leg-line leg-line-amber-dash"></span><span>PO / Calc Line (Code 26/16)</span></div>
+            <hr class="my-1 border-secondary-subtle">
+            <div class="legend-row"><span class="leg-sym leg-sym-fix">▲</span><span>Datum Fix Point (FIX)</span></div>
+            <div class="legend-row"><span class="leg-sym leg-sym-bkl">○</span><span>Batu Konkrit Lama (BKL / BL)</span></div>
+            <div class="legend-row"><span class="leg-sym leg-sym-bkb">●</span><span>Batu Konkrit Baru (BKB)</span></div>
+            <div class="legend-row"><span class="leg-sym leg-sym-pkt">●</span><span>Traverse Piket (Pkt)</span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+</div>
+
+<!-- ===================================================================
+     STARTUP MODAL 1: DATA SOURCE GATEWAY
+     =================================================================== -->
+<div class="modal-overlay" id="dataGatewayModal" style="display: flex; z-index: 2600;">
+  <div class="card bg-dark border-info shadow-lg" style="width: 480px; max-width: 94vw;">
+    <div class="card-header d-flex align-items-center justify-content-between bg-black bg-opacity-50 border-secondary-subtle py-2 px-3">
+      <span class="fw-bold text-info" style="font-size: 13.5px;">🛰️ SELECT YOUR INPUT DATA FIRST</span>
+      <button type="button" class="btn-close btn-close-white btn-sm" aria-label="Close" onclick="closeDataGatewayModal()"></button>
+    </div>
+    <div class="card-body p-3 d-flex flex-column gap-2">
+      <button type="button" class="btn btn-outline-light text-start p-3 rounded-3 border-secondary-subtle bg-body-tertiary shadow-sm" onclick="chooseGatewayMode('crm')" style="border-left: 4px solid #a855f7 !important;">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="fw-bold" style="color: #d8b4fe; font-size: 13px;">1. 🛰️ CRM File (Static GNSS)</span>
+          <span class="badge text-bg-secondary" style="font-size: 9.5px;">CRM.zip</span>
+        </div>
+        <div class="text-secondary small mt-1" style="font-size: 11px;">
+          Convert CRM.zip boundary stones + BKL ties into native 16-ASCII
+        </div>
+      </button>
+
+      <button type="button" class="btn btn-outline-light text-start p-3 rounded-3 border-secondary-subtle bg-body-tertiary shadow-sm" onclick="chooseGatewayMode('ascii')" style="border-left: 4px solid #00f2ff !important;">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="fw-bold text-info" style="font-size: 13px;">2. 📁 16-ASCII File (eKadaster)</span>
+          <span class="badge text-bg-secondary" style="font-size: 9.5px;">.ZIP / .FBK</span>
+        </div>
+        <div class="text-secondary small mt-1" style="font-size: 11px;">
+          Audit .ZIP / .FBK / .TPS / .COR, traverse closure &amp; Pelan Akui
+        </div>
+      </button>
+
+      <button type="button" class="btn btn-outline-light text-start p-3 rounded-3 border-secondary-subtle bg-body-tertiary shadow-sm" onclick="chooseGatewayMode('dat')" style="border-left: 4px solid #f59e0b !important;">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="fw-bold text-warning" style="font-size: 13px;">3. 🧱 Star*Net .DAT File (NDCDB)</span>
+          <span class="badge text-bg-secondary" style="font-size: 9.5px;">Block .DAT</span>
+        </div>
+        <div class="text-secondary small mt-1" style="font-size: 11px;">
+          Plot NDCDB block .DAT &amp; run 2D Least Squares Adjustment
+        </div>
+      </button>
+    </div>
   </div>
 </div>
 
-<!-- Development Phase & Proposed Workflow Pop-Up Modal -->
-<div class="modal-overlay" id="devNoticeModal" style="display: flex; z-index: 2500;">
-  <div class="modal-box" style="width: 540px; max-width: 94vw; max-height: 90vh; overflow-y: auto; border: 1px solid #00f2ff; background: #121520;">
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #242a3d; padding-bottom: 8px;">
-      <span style="font-size: 14px; font-weight: 800; color: #ffea00; letter-spacing: 0.4px;">🚧 NOTIS PEMBANGUNAN SISTEM (BETA)</span>
-      <span style="font-size: 10px; font-weight: 800; background: rgba(0, 242, 255, 0.12); color: #00f2ff; padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(0, 242, 255, 0.3);">DEVELOPMENT PHASE</span>
+<!-- ===================================================================
+     STARTUP MODAL 2: BETA WORKFLOW NOTICE
+     =================================================================== -->
+<div class="modal-overlay" id="devNoticeModal" style="display: none; z-index: 2500;">
+  <div class="card bg-dark border-info shadow-lg" style="width: 560px; max-width: 94vw; max-height: 90vh; overflow-y: auto;">
+    <div class="card-header d-flex align-items-center justify-content-between bg-black bg-opacity-50 border-secondary-subtle py-2 px-3">
+      <span class="fw-bold text-warning" style="font-size: 13.5px; letter-spacing: 0.4px;">🚧 NOTIS PEMBANGUNAN SISTEM (BETA)</span>
+      <span class="badge rounded-pill text-bg-info bg-opacity-25 text-info border border-info-subtle" style="font-size: 10px;">DEVELOPMENT PHASE</span>
     </div>
 
-    <p style="font-size: 12px; color: #d8dce8; line-height: 1.55; margin-bottom: 12px;">
-      Platform <b>JUPEM-JOHOR-WORKBENCH</b> ini masih dalam fasa pembangunan dan pengujian dalaman bagi menyokong aliran kerja ukur kadaster berasaskan GNSS (lot berskala besar &amp; pulau-pulau terpencil).
-    </p>
+    <div class="card-body p-3">
+      <p class="small text-light mb-3" style="line-height: 1.55;">
+        Platform <b class="text-info">JUPEM-JOHOR-WORKBENCH</b> ini masih dalam fasa pembangunan dan pengujian dalaman bagi menyokong aliran kerja ukur kadaster berasaskan GNSS (lot berskala besar &amp; pulau-pulau terpencil).
+      </p>
 
-    <div style="font-size: 11px; font-weight: 800; color: #00f2ff; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
-      Aliran Kerja Cadangan (Workflow):
-    </div>
-
-    <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px;">
-      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #00f2ff; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
-        <b style="color: #00f2ff;">1. Buka Fail</b> <span style="color: #94a3b8;">(Seksyen UHMT – Cawangan ePU)</span>
+      <div class="text-uppercase fw-bold text-info mb-2" style="font-size: 11px; letter-spacing: 0.5px;">
+        Aliran Kerja Cadangan (Workflow):
       </div>
-      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
 
-      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #a855f7; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
-        <b style="color: #d8b4fe;">2. Wujudkan titik CRM sebagai tanda sempadan panduan untuk Pasukan Kerja Luar</b> <span style="color: #94a3b8;">(Seksyen UHMT – Cawangan CRM)</span>
+      <div class="list-group list-group-flush gap-1 mb-3">
+        <div class="list-group-item bg-body-tertiary border border-secondary-subtle rounded-2 py-2 px-3 small" style="border-left: 3px solid #00f2ff !important;">
+          <b class="text-info">1. Buka Fail</b> <span class="text-secondary">(Seksyen UHMT – Cawangan ePU)</span>
+        </div>
+        <div class="list-group-item bg-body-tertiary border border-secondary-subtle rounded-2 py-2 px-3 small" style="border-left: 3px solid #a855f7 !important;">
+          <b style="color: #d8b4fe;">2. Wujudkan titik CRM sebagai tanda sempadan panduan untuk Pasukan Kerja Luar</b> <span class="text-secondary">(Seksyen UHMT – Cawangan CRM)</span>
+        </div>
+        <div class="list-group-item bg-body-tertiary border border-secondary-subtle rounded-2 py-2 px-3 small" style="border-left: 3px solid #f59e0b !important;">
+          <b class="text-warning">3. Jalankan kerja luar iaitu penanaman tanda sempadan dan cerapan GNSS menggunakan kaedah Static / Rapid Static</b> <span class="text-secondary">(Pejabat Ukur Daerah)</span>
+        </div>
+        <div class="list-group-item bg-body-tertiary border border-secondary-subtle rounded-2 py-2 px-3 small" style="border-left: 3px solid #a855f7 !important;">
+          <b style="color: #d8b4fe;">4. Memproses dan membuat semakan kualiti ke atas cerapan GNSS yang telah dibuat</b> <span class="text-secondary">(Seksyen UHMT – Cawangan CRM)</span>
+        </div>
+        <div class="list-group-item bg-body-tertiary border border-secondary-subtle rounded-2 py-2 px-3 small" style="border-left: 3px solid #10b981 !important;">
+          <b class="text-success">5. Melaksanakan penukaran format daripada format .CRM kepada format .16Ascii</b> <span class="text-secondary">(Pejabat Ukur Daerah – Menggunakan JUPEM-JOHOR-WORKBENCH)</span>
+        </div>
+        <div class="list-group-item bg-body-tertiary border border-secondary-subtle rounded-2 py-2 px-3 small" style="border-left: 3px solid #38bdf8 !important;">
+          <b class="text-info">6. Menyemak kualiti ukuran dan pelarasan ke NDCDB</b> <span class="text-secondary">(Seksyen PDUK – Cawangan EQC)</span>
+        </div>
+        <div class="list-group-item bg-body-tertiary border border-secondary-subtle rounded-2 py-2 px-3 small" style="border-left: 3px solid #ef4444 !important;">
+          <b class="text-danger">7. Penyediaan Pelan Akui (PA) dan B1</b> <span class="text-secondary">(Seksyen PPK – Cawangan PB)</span>
+        </div>
       </div>
-      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
 
-      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #f59e0b; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
-        <b style="color: #fcd34d;">3. Jalankan kerja luar iaitu penanaman tanda sempadan dan cerapan GNSS menggunakan kaedah Static / Rapid Static</b> <span style="color: #94a3b8;">(Pejabat Ukur Daerah)</span>
+      <div class="d-flex align-items-center justify-content-between pt-2 border-top border-secondary-subtle">
+        <div class="form-check m-0">
+          <input class="form-check-input" type="checkbox" id="hideDevNoticeToday">
+          <label class="form-check-label small text-secondary" for="hideDevNoticeToday" style="font-size: 11px;">Jangan papar lagi hari ini</label>
+        </div>
+        <button type="button" class="btn btn-sm btn-info fw-bold text-dark px-3" onclick="closeDevNoticeModal()">Faham &amp; Teruskan ➔</button>
       </div>
-      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
-
-      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #a855f7; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
-        <b style="color: #d8b4fe;">4. Memproses dan membuat semakan kualiti ke atas cerapan GNSS yang telah dibuat</b> <span style="color: #94a3b8;">(Seksyen UHMT – Cawangan CRM)</span>
-      </div>
-      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
-
-      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #10b981; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
-        <b style="color: #6ee7b7;">5. Melaksanakan penukaran format daripada format .CRM kepada format .16Ascii</b> <span style="color: #94a3b8;">(Pejabat Ukur Daerah – Menggunakan JUPEM-JOHOR-WORKBENCH)</span>
-      </div>
-      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
-
-      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #38bdf8; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
-        <b style="color: #7dd3fc;">6. Menyemak kualiti ukuran dan pelarasan ke NDCDB</b> <span style="color: #94a3b8;">(Seksyen PDUK – Cawangan EQC)</span>
-      </div>
-      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
-
-      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #ef4444; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
-        <b style="color: #fca5a5;">7. Penyediaan Pelan Akui (PA) dan B1</b> <span style="color: #94a3b8;">(Seksyen PPK – Cawangan PB)</span>
-      </div>
-    </div>
-
-    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #242a3d; padding-top: 10px;">
-      <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8; margin: 0; cursor: pointer;">
-        <input type="checkbox" id="hideDevNoticeToday"> Jangan papar lagi hari ini
-      </label>
-      <button type="button" class="primary-btn" style="width: auto; margin: 0; padding: 7px 18px;" onclick="closeDevNoticeModal()">Faham &amp; Teruskan ➔</button>
     </div>
   </div>
 </div>
 
-<!-- Datum Configuration Modal -->
+<!-- ===================================================================
+     MODAL 3: DATUM CONFIGURATION
+     =================================================================== -->
 <div class="modal-overlay" id="datumModal">
-  <div class="modal-box">
-    <h3 style="margin-bottom: 14px; font-size: 15px; color: #ffea00; font-weight: 800;">🔺 Configure Fix Coordinates</h3>
-    <input type="hidden" id="datumStnId">
-
-    <div class="form-group">
-      <label>Station ID</label>
-      <input type="text" id="datumStnDisplay" readonly style="opacity: 0.7;">
+  <div class="card bg-dark border-warning shadow-lg" style="width: 360px; max-width: 92vw;">
+    <div class="card-header bg-black bg-opacity-50 border-secondary-subtle py-2 px-3 fw-bold text-warning" style="font-size: 14px;">
+      🔺 Configure Fix Coordinates
     </div>
-
-    <div class="form-group">
-      <div class="inline-inputs">
-        <div>
-          <label>Fixed Easting (X)</label>
-          <input type="number" step="0.001" id="datumEastingInput">
+    <div class="card-body p-3">
+      <input type="hidden" id="datumStnId">
+      <div class="mb-2">
+        <label class="form-label small text-secondary mb-1">Station ID</label>
+        <input type="text" class="form-control form-control-sm" id="datumStnDisplay" readonly>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <label class="form-label small text-secondary mb-1">Fixed Easting (X)</label>
+          <input type="number" step="0.001" class="form-control form-control-sm" id="datumEastingInput">
         </div>
-        <div>
-          <label>Fixed Northing (Y)</label>
-          <input type="number" step="0.001" id="datumNorthingInput">
+        <div class="col-6">
+          <label class="form-label small text-secondary mb-1">Fixed Northing (Y)</label>
+          <input type="number" step="0.001" class="form-control form-control-sm" id="datumNorthingInput">
         </div>
       </div>
+      <div class="d-grid gap-2">
+        <button type="button" class="btn btn-sm btn-warning fw-bold text-dark" onclick="saveDatumCoordinates()">Save &amp; Shift Network</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeDatumModal()">Cancel</button>
+      </div>
     </div>
-
-    <button type="button" class="primary-btn btn-datum" onclick="saveDatumCoordinates()">Save &amp; Shift Network</button>
-    <button type="button" class="primary-btn btn-secondary" onclick="closeDatumModal()" style="margin-top: 6px;">Cancel</button>
   </div>
 </div>
 
+<!-- Bootleaf Sidebar & Gateway Controller -->
 <script>
-  (function () {
-    const todayKey = 'jupem_wb_notice_' + new Date().toISOString().slice(0, 10);
-    if (localStorage.getItem(todayKey) === '1') {
-      const m = document.getElementById('devNoticeModal');
-      if (m) m.style.display = 'none';
+  function toggleLeftSidebar(forceOpen) {
+    const el = document.getElementById('leftSidebar');
+    const pill = document.getElementById('showLeftSidebarBtn');
+    if (!el) return;
+    const isCollapsed = el.classList.contains('collapsed');
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCollapsed;
+
+    // On mobile (< 768px), collapse right sidebar when opening left so map stays accessible
+    if (shouldOpen && window.innerWidth < 768) {
+      toggleRightSidebar(false);
     }
-    window.closeDevNoticeModal = function () {
-      const cb = document.getElementById('hideDevNoticeToday');
-      if (cb && cb.checked) {
-        localStorage.setItem(todayKey, '1');
-      }
-      const m = document.getElementById('devNoticeModal');
-      if (m) m.style.display = 'none';
-    };
-  })();
+
+    el.classList.toggle('collapsed', !shouldOpen);
+    if (pill) pill.style.display = shouldOpen ? 'none' : 'inline-block';
+    setTimeout(() => { if (window.map && typeof map.invalidateSize === 'function') map.invalidateSize(); }, 260);
+  }
+
+  function toggleRightSidebar(forceOpen) {
+    const el = document.getElementById('rightSidebar');
+    const pill = document.getElementById('showRightSidebarBtn');
+    if (!el) return;
+    const isCollapsed = el.classList.contains('collapsed');
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCollapsed;
+
+    if (shouldOpen && window.innerWidth < 768) {
+      toggleLeftSidebar(false);
+    }
+
+    el.classList.toggle('collapsed', !shouldOpen);
+    if (pill) pill.style.display = shouldOpen ? 'none' : 'inline-block';
+    setTimeout(() => { if (window.map && typeof map.invalidateSize === 'function') map.invalidateSize(); }, 260);
+  }
+
+  function openDataGatewayModal() {
+    const m = document.getElementById('dataGatewayModal');
+    if (m) m.style.display = 'flex';
+  }
+
+  function closeDataGatewayModal() {
+    const m = document.getElementById('dataGatewayModal');
+    if (m) m.style.display = 'none';
+  }
+
+  function chooseGatewayMode(mode) {
+    closeDataGatewayModal();
+    toggleLeftSidebar(true);
+
+    const asciiWrap = document.getElementById('asciiUploadCardWrap');
+    const datWrap = document.getElementById('datBlockCardWrap');
+    const crsWrap = document.getElementById('crsDatumCardWrap');
+    const modeLabel = document.getElementById('activeDataModeLabel');
+
+    if (typeof selectWorkspaceDataMode === 'function') {
+      selectWorkspaceDataMode(mode);
+    }
+
+    if (mode === 'crm') {
+      if (modeLabel) modeLabel.textContent = 'Mode: CRM.zip → 16-ASCII';
+      if (typeof switchTab === 'function') switchTab('crm_conv');
+    } else if (mode === 'dat') {
+      if (modeLabel) modeLabel.textContent = 'Mode: Star*Net .DAT (NDCDB)';
+      if (asciiWrap) asciiWrap.style.display = 'none';
+      if (datWrap) datWrap.style.display = 'block';
+      if (crsWrap) crsWrap.style.display = 'block';
+      if (typeof switchTab === 'function') switchTab('upload');
+    } else {
+      if (modeLabel) modeLabel.textContent = 'Mode: 16-ASCII (eKadaster)';
+      if (asciiWrap) asciiWrap.style.display = 'block';
+      if (datWrap) datWrap.style.display = 'block';
+      if (crsWrap) crsWrap.style.display = 'block';
+      if (typeof switchTab === 'function') switchTab('upload');
+    }
+  }
+
+  window.closeDevNoticeModal = function () {
+    const todayKey = 'jupem_wb_notice_' + new Date().toISOString().slice(0, 10);
+    const cb = document.getElementById('hideDevNoticeToday');
+    if (cb && cb.checked) localStorage.setItem(todayKey, '1');
+    const m = document.getElementById('devNoticeModal');
+    if (m) m.style.display = 'none';
+  };
+
+  // Auto-collapse sidebars on mobile viewports (< 768px)
+  window.addEventListener('DOMContentLoaded', () => {
+    if (window.innerWidth < 768) {
+      toggleLeftSidebar(false);
+      toggleRightSidebar(false);
+    }
+  });
 </script>
+
+<!-- Bootstrap 5.3 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 
 <!-- Modular Application Scripts (Loaded in Dependency Order) -->
 <script src="js/state.js"></script>
