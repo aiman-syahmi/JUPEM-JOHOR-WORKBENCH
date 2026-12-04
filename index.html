@@ -206,7 +206,7 @@
         <div class="drop-zone rounded-3 p-3 text-center mb-3" id="dropZone" onclick="document.getElementById('fileInput').click()">
           <div class="drop-zone-title fw-bold">📁 Choose or Drag &amp; Drop 16-ASCII File(s)</div>
           <div class="drop-zone-desc small">Supports 16-ASCII (.ZIP), .FBK, .TPS, .COR, .LOT, or CSV</div>
-          <input type="file" id="fileInput" multiple class="d-none" onchange="handleFileSelect(event)">
+          <input type="file" id="fileInput" multiple class="d-none" onchange="handleUnifiedFileSelect(event)">
         </div>
 
         <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
@@ -846,14 +846,14 @@
         </div>
       </div>
 
-      <!-- Card 4: Cadastral Legend -->
-      <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+      <!-- Card 4: Cadastral Legend (Preserves #mapLegend & #mapLegendBody for js/map.js) -->
+      <div id="mapLegend" class="card bg-body-tertiary border-secondary-subtle shadow-sm">
         <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-black bg-opacity-25" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#collapseLegend">
           <span class="fw-bold text-info text-uppercase" style="font-size: 10.5px;">4. Cadastral Legend</span>
-          <span class="text-secondary small">▾</span>
+          <span id="legendCollapseIcon" class="text-secondary small">▾</span>
         </div>
         <div id="collapseLegend" class="collapse show">
-          <div class="card-body p-2" style="font-size: 10.5px;">
+          <div id="mapLegendBody" class="card-body p-2" style="font-size: 10.5px;">
             <div class="legend-row"><span class="leg-line" style="background:#b45309;"></span><span>Base NDCDB Block (.DAT)</span></div>
             <div class="legend-row"><span class="leg-line leg-line-pa-red"></span><span>New Lot Boundary (PA Red)</span></div>
             <div class="legend-row"><span class="leg-line leg-line-cyan"></span><span>Traverse Loop (Pkt → Pkt)</span></div>
@@ -1012,7 +1012,6 @@
     const isCollapsed = el.classList.contains('collapsed');
     const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCollapsed;
 
-    // On mobile (< 768px), collapse right sidebar when opening left so map stays accessible
     if (shouldOpen && window.innerWidth < 768) {
       toggleRightSidebar(false);
     }
@@ -1087,7 +1086,6 @@
     if (m) m.style.display = 'none';
   };
 
-  // Auto-collapse sidebars on mobile viewports (< 768px)
   window.addEventListener('DOMContentLoaded', () => {
     if (window.innerWidth < 768) {
       toggleLeftSidebar(false);
