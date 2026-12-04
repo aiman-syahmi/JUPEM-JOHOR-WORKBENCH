@@ -50,6 +50,9 @@ html, body {
   right: 0;
   bottom: 0;
   display: flex;
+  flex-direction: row;
+  width: 100vw;
+  height: calc(100vh - var(--navbar-height));
   overflow: hidden;
 }
 
@@ -110,16 +113,30 @@ html, body {
 /* Center Map Viewport */
 .canvas-container {
   position: relative;
+  flex: 1 1 auto;
+  width: 100%;
   height: 100%;
   min-width: 0;
+  min-height: 0;
   background: #090c13;
 }
 
 #cadMap {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
   background: #090c13;
   z-index: 1;
+}
+
+/* Light Sheet (Pelan Akui White Background) */
+#cadMap.pelan-akui-bg {
+  background: #f8fafc !important;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.25) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
 /* Ensure Bootstrap 5 never constrains Leaflet map tiles or PA overlays */
@@ -157,6 +174,7 @@ html, body {
 }
 
 .drop-zone:hover,
+.drop-zone.drag-over,
 .drop-zone.dragover {
   border-color: var(--accent-cyan);
   background: rgba(0, 242, 255, 0.08);
@@ -354,6 +372,43 @@ html, body {
 .leg-sym-bkb { color: #ff3b3b; }
 .leg-sym-pkt { color: #00f2ff; }
 
+/* Map Annotation & Lot Stamp Styles */
+.lot-stamp-wrap,
+.line-label-wrap,
+.stn-label-wrap {
+  background: transparent !important;
+  border: none !important;
+}
+
+.lot-stamp {
+  text-align: center;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+.lot-stamp.pa-mode {
+  color: #111827;
+  text-shadow: none;
+}
+
+.lot-stamp-title {
+  font-weight: 800;
+  font-size: 11.5px;
+  color: #ff6b6b;
+}
+
+.lot-stamp.pa-mode .lot-stamp-title {
+  color: #d92626;
+}
+
+.lot-stamp-area {
+  font-size: 10px;
+  line-height: 1.25;
+}
+
 /* Bottom Map Status & Watermark */
 .instructions {
   position: absolute;
@@ -421,6 +476,7 @@ html, body {
 
   #workspaceContainer {
     top: 66px;
+    height: calc(100vh - 66px);
   }
 
   .bootleaf-sidebar {
