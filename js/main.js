@@ -1,5 +1,5 @@
 /**
- * js/main.js — Verification Tables, Sidebar Controls, Shortcuts & Bootstrap
+ * js/main.js — Data-Source Gateway, Verification Tables, Sidebar Controls & Bootstrap
  * Copyright © CPDG Johor
  */
 
@@ -24,6 +24,65 @@ window.onload = function() {
   updateStnTable();
   if (typeof setupPaTiffViewerInteractions === 'function') setupPaTiffViewerInteractions();
 };
+
+function selectWorkspaceDataMode(mode) {
+  var gateway = document.getElementById('dataModeGateway');
+  var modeBar = document.getElementById('activeDataModeBar');
+  var modeLabel = document.getElementById('activeDataModeLabel');
+  var tabBar = document.querySelector('.tab-bar');
+
+  var btnCrm = document.getElementById('tabCrmConvBtn');
+  var btnUp = document.getElementById('tabUploadBtn');
+  var btnLogs = document.getElementById('tabLogsBtn');
+  var btnCogo = document.getElementById('tabCogoBtn');
+
+  var asciiCard = document.getElementById('asciiUploadCardWrap');
+  var datCard = document.getElementById('datBlockCardWrap');
+
+  if (gateway) gateway.style.display = 'none';
+  if (modeBar) modeBar.style.display = 'flex';
+  if (tabBar) tabBar.style.display = 'flex';
+
+  if (mode === 'crm') {
+    if (modeLabel) { modeLabel.textContent = '🛰️ Mode: CRM → 16-ASCII'; modeLabel.style.color = '#d8b4fe'; }
+    if (btnCrm) btnCrm.style.display = 'block';
+    if (btnUp) btnUp.style.display = 'none';
+    if (btnLogs) btnLogs.style.display = 'none';
+    if (btnCogo) btnCogo.style.display = 'none';
+    switchTab('crm_conv');
+  } else if (mode === 'ascii') {
+    if (modeLabel) { modeLabel.textContent = '📁 Mode: 16-ASCII EQC Audit'; modeLabel.style.color = '#00f2ff'; }
+    if (btnCrm) btnCrm.style.display = 'none';
+    if (btnUp) btnUp.style.display = 'block';
+    if (btnLogs) btnLogs.style.display = 'block';
+    if (btnCogo) btnCogo.style.display = 'block';
+    if (asciiCard) asciiCard.style.display = 'block';
+    if (datCard) datCard.style.display = 'none';
+    switchTab('upload');
+  } else if (mode === 'dat') {
+    if (modeLabel) { modeLabel.textContent = '🧱 Mode: Star*Net .DAT Block'; modeLabel.style.color = '#fcd34d'; }
+    if (btnCrm) btnCrm.style.display = 'none';
+    if (btnUp) btnUp.style.display = 'block';
+    if (btnLogs) btnLogs.style.display = 'none';
+    if (btnCogo) btnCogo.style.display = 'none';
+    if (asciiCard) asciiCard.style.display = 'none';
+    if (datCard) datCard.style.display = 'block';
+    switchTab('upload');
+  }
+}
+
+function resetWorkspaceDataMode() {
+  var gateway = document.getElementById('dataModeGateway');
+  var modeBar = document.getElementById('activeDataModeBar');
+  var tabBar = document.querySelector('.tab-bar');
+
+  document.querySelectorAll('.tab-content').forEach(el => { el.style.display = 'none'; });
+  if (window.CrmConverter) window.CrmConverter.clearLayer();
+
+  if (tabBar) tabBar.style.display = 'none';
+  if (modeBar) modeBar.style.display = 'none';
+  if (gateway) gateway.style.display = 'flex';
+}
 
 function clearAllJobData() {
   resetJobState();

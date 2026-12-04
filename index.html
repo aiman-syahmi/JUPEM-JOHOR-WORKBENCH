@@ -35,211 +35,256 @@
   <div class="controls" id="controlsSidebar">
     <div class="brand-header">
       <span class="brand-title">JUPEM JOHOR WORKBENCH</span>
-      <span class="brand-badge">UPLOAD &amp; PLOT</span>
+      <span class="brand-badge">GNSS · 16-ASCII · LSA</span>
     </div>
 
-<div class="tab-bar">
-  <button class="tab-btn" id="tabCrmConvBtn" onclick="switchTab('crm_conv')">🛰️ CRM→16ASCII</button>
-  <button class="tab-btn active" id="tabUploadBtn" onclick="switchTab('upload')">1. Upload</button>
-  <button class="tab-btn" id="tabLogsBtn" onclick="switchTab('logs')">2. Lines &amp; Stns</button>
-  <button class="tab-btn" id="tabCogoBtn" onclick="switchTab('cogo')">3. COGO / EQC</button>
-</div>
+    <!-- ===================================================================
+         STEP 0: DATA SOURCE GATEWAY (SHOWN FIRST FOR CLEAN ONBOARDING)
+         =================================================================== -->
+    <div id="dataModeGateway" style="padding: 16px 14px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="font-size: 11px; font-weight: 800; color: #00f2ff; text-transform: uppercase; letter-spacing: 0.6px;">
+        Select Your Input Data First:
+      </div>
 
-<!-- ===================================================================
-     TAB 0: MULTI-CRM (.ZIP) → 16-ASCII CONVERTER
-     =================================================================== -->
-<div id="tab-crm_conv" class="tab-content" style="display: none;">
-  <div class="section-title">
-    <span>1. Upload Static CRM.zip Stones</span>
-    <button type="button" class="icon-btn" onclick="CrmConverter.clearAll()">Clear</button>
-  </div>
+      <button type="button" class="primary-btn" onclick="selectWorkspaceDataMode('crm')" style="text-align: left; padding: 12px; border-color: #a855f7; background: rgba(168, 85, 247, 0.08); margin-top: 0;">
+        <div style="font-size: 13px; font-weight: 800; color: #d8b4fe;">1. 🛰️ CRM File (Static GNSS)</div>
+        <div style="font-size: 11px; color: #94a3b8; font-weight: 400; margin-top: 3px; line-height: 1.35;">
+          Convert CRM.zip boundary stones + BKL ties into native 16-ASCII
+        </div>
+      </button>
 
-  <div class="drop-zone" id="crmConvDropzone" onclick="document.getElementById('crmConvFilesInput').click()">
-    <div class="drop-zone-title">🛰️ Drop Multiple CRM.zip Files</div>
-    <div class="drop-zone-desc">Reads *.POT (Johor Cassini GDM2000) &amp; ROVER_*.JSON session spread</div>
-    <input type="file" id="crmConvFilesInput" accept=".zip" multiple style="display: none;" onchange="CrmConverter.handleBatchInput(event)">
-  </div>
+      <button type="button" class="primary-btn" onclick="selectWorkspaceDataMode('ascii')" style="text-align: left; padding: 12px; border-color: #00f2ff; background: rgba(0, 242, 255, 0.06); margin-top: 0;">
+        <div style="font-size: 13px; font-weight: 800; color: #00f2ff;">2. 📁 16-ASCII File (eKadaster)</div>
+        <div style="font-size: 11px; color: #94a3b8; font-weight: 400; margin-top: 3px; line-height: 1.35;">
+          Audit .ZIP / .FBK / .TPS / .COR, traverse closure &amp; Pelan Akui
+        </div>
+      </button>
 
-  <div class="section-title">2. Existing Tie Marks (BKL / BL)</div>
-  <div class="card-panel" style="padding: 10px;">
-    <div class="inline-inputs" style="margin-bottom: 6px;">
-      <input type="text" id="crmTieIdInput" placeholder="Mark ID (e.g. BKL_1)">
-      <select id="crmTieMarkType" style="width: 115px;">
-        <option value="BKL">BKL</option>
-        <option value="BL">BL</option>
-        <option value="PpBL">PpBL</option>
-        <option value="CRM">CRM</option>
-      </select>
+      <button type="button" class="primary-btn" onclick="selectWorkspaceDataMode('dat')" style="text-align: left; padding: 12px; border-color: #f59e0b; background: rgba(245, 158, 11, 0.06); margin-top: 0;">
+        <div style="font-size: 13px; font-weight: 800; color: #fcd34d;">3. 🧱 Star*Net .DAT File (NDCDB Block)</div>
+        <div style="font-size: 11px; color: #94a3b8; font-weight: 400; margin-top: 3px; line-height: 1.35;">
+          Plot NDCDB block .DAT &amp; run 2D Least Squares Adjustment
+        </div>
+      </button>
     </div>
-    <div class="inline-inputs" style="margin-bottom: 6px;">
-      <input type="number" step="0.001" id="crmTieEastInput" placeholder="Cassini Easting (X)">
-      <input type="number" step="0.001" id="crmTieNorthInput" placeholder="Cassini Northing (Y)">
-    </div>
-    <button type="button" class="primary-btn btn-secondary" onclick="CrmConverter.addTieMark()" style="margin-top: 2px;">+ Add Fixed Tie Mark</button>
-  </div>
 
-  <div class="section-title">
-    <span>3. Survey Sequence (<span id="crmConvCountBadge">0</span> pts)</span>
-    <button type="button" class="icon-btn" onclick="CrmConverter.autoOrderClockwise()">↻ Auto-Clockwise</button>
-  </div>
-  <div id="crmConvQueueList" style="max-height: 240px; overflow-y: auto; margin-bottom: 10px;">
-    <div style="text-align: center; color: #8a8d9b; font-size: 11px; padding: 10px 0;">
-      No stations loaded yet. Drop CRM.zip files above.
+    <!-- Compact Active Mode Bar (Shown After Selecting Data Type) -->
+    <div id="activeDataModeBar" style="display: none; padding: 7px 14px; background: #0d1018; border-bottom: 1px solid #232530; justify-content: space-between; align-items: center; font-size: 11px;">
+      <span id="activeDataModeLabel" style="font-weight: 800; color: #00f2ff;">Mode: 16-ASCII</span>
+      <button type="button" class="icon-btn" onclick="resetWorkspaceDataMode()">⇄ Change Data Type</button>
     </div>
-  </div>
 
-  <div class="section-title">4. Generate 16-ASCII Package</div>
-     <div class="card-panel" style="padding: 10px;">
-       <div class="inline-inputs" style="margin-bottom: 6px;">
-         <div>
-           <label>Fail Kerja (Job No)</label>
-           <input type="text" id="crmConvJobNo" placeholder="Auto from CRM.zip">
-         </div>
-         <div>
-           <label>No. Lot / PT <span style="color:#ef4444;">*</span></label>
-           <input type="text" id="crmConvLotNo" placeholder="Key in Lot / PT No">
-         </div>
-       </div>
-       <div class="inline-inputs" style="margin-bottom: 6px;">
-         <div>
-           <label>Negeri</label>
-           <input type="text" id="crmConvState" value="01">
-         </div>
-         <div>
-           <label>Daerah</label>
-           <input type="text" id="crmConvDist" placeholder="e.g. 02">
-         </div>
-         <div>
-           <label>Mukim</label>
-           <input type="text" id="crmConvMukim" placeholder="e.g. 05">
-         </div>
-       </div>
-       <div id="crmConvAreaPreview" style="font-size: 11px; color: #00f2ff; font-weight: 700; margin: 6px 0;">
-         Lot Polygon: Need ≥ 3 Lot Corners
-       </div>
-       <button type="button" class="primary-btn btn-export" onclick="CrmConverter.downloadZip()" style="margin-bottom: 6px;">📦 Download 16-ASCII .ZIP</button>
-<button type="button" class="primary-btn" onclick="CrmConverter.sendToWorkbench()" style="margin-top: 0;">⚡ Send Directly to EQC Workbench</button>
-       <div id="crmConvStatus" style="font-size: 10.5px; color: #b5b8c5; margin-top: 6px; line-height: 1.4;"></div>
-     </div>
-</div>
+    <div class="tab-bar" style="display: none;">
+      <button class="tab-btn" id="tabCrmConvBtn" onclick="switchTab('crm_conv')">🛰️ CRM→16ASCII</button>
+      <button class="tab-btn active" id="tabUploadBtn" onclick="switchTab('upload')">1. Upload</button>
+      <button class="tab-btn" id="tabLogsBtn" onclick="switchTab('logs')">2. Lines &amp; Stns</button>
+      <button class="tab-btn" id="tabCogoBtn" onclick="switchTab('cogo')">3. COGO / EQC</button>
+    </div>
+
+    <!-- ===================================================================
+         TAB 0: MULTI-CRM (.ZIP) → 16-ASCII CONVERTER
+         =================================================================== -->
+    <div id="tab-crm_conv" class="tab-content" style="display: none;">
+      <div class="section-title">
+        <span>1. Upload Static CRM.zip Stones</span>
+        <button type="button" class="icon-btn" onclick="CrmConverter.clearAll()">Clear</button>
+      </div>
+
+      <div class="drop-zone" id="crmConvDropzone" onclick="document.getElementById('crmConvFilesInput').click()">
+        <div class="drop-zone-title">🛰️ Drop Multiple CRM.zip Files</div>
+        <div class="drop-zone-desc">Reads *.POT (Johor Cassini GDM2000) &amp; ROVER_*.JSON session spread</div>
+        <input type="file" id="crmConvFilesInput" accept=".zip" multiple style="display: none;" onchange="CrmConverter.handleBatchInput(event)">
+      </div>
+
+      <div class="section-title">2. Existing Tie Marks (BKL / BL)</div>
+      <div class="card-panel" style="padding: 10px;">
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <input type="text" id="crmTieIdInput" placeholder="Mark ID (e.g. BKL_1)">
+          <select id="crmTieMarkType" style="width: 115px;">
+            <option value="BKL">BKL</option>
+            <option value="BL">BL</option>
+            <option value="PpBL">PpBL</option>
+            <option value="CRM">CRM</option>
+          </select>
+        </div>
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <input type="number" step="0.001" id="crmTieEastInput" placeholder="Cassini Easting (X)">
+          <input type="number" step="0.001" id="crmTieNorthInput" placeholder="Cassini Northing (Y)">
+        </div>
+        <button type="button" class="primary-btn btn-secondary" onclick="CrmConverter.addTieMark()" style="margin-top: 2px;">+ Add Fixed Tie Mark</button>
+      </div>
+
+      <div class="section-title">
+        <span>3. Survey Sequence (<span id="crmConvCountBadge">0</span> pts)</span>
+        <button type="button" class="icon-btn" onclick="CrmConverter.autoOrderClockwise()">↻ Auto-Clockwise</button>
+      </div>
+      <div id="crmConvQueueList" style="max-height: 240px; overflow-y: auto; margin-bottom: 10px;">
+        <div style="text-align: center; color: #8a8d9b; font-size: 11px; padding: 10px 0;">
+          No stations loaded yet. Drop CRM.zip files above.
+        </div>
+      </div>
+
+      <div class="section-title">4. Generate 16-ASCII Package</div>
+      <div class="card-panel" style="padding: 10px;">
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <div>
+            <label>Fail Kerja (Job No)</label>
+            <input type="text" id="crmConvJobNo" placeholder="Auto from CRM.zip">
+          </div>
+          <div>
+            <label>No. Lot / PT <span style="color:#ef4444;">*</span></label>
+            <input type="text" id="crmConvLotNo" placeholder="Key in Lot / PT No">
+          </div>
+        </div>
+        <div class="inline-inputs" style="margin-bottom: 6px;">
+          <div>
+            <label>Negeri</label>
+            <input type="text" id="crmConvState" value="01">
+          </div>
+          <div>
+            <label>Daerah</label>
+            <input type="text" id="crmConvDist" placeholder="e.g. 02">
+          </div>
+          <div>
+            <label>Mukim</label>
+            <input type="text" id="crmConvMukim" placeholder="e.g. 05">
+          </div>
+        </div>
+        <div id="crmConvAreaPreview" style="font-size: 11px; color: #00f2ff; font-weight: 700; margin: 6px 0;">
+          Lot Polygon: Need ≥ 3 Lot Corners
+        </div>
+        <button type="button" class="primary-btn btn-export" onclick="CrmConverter.downloadZip()" style="margin-bottom: 6px;">📦 Download 16-ASCII .ZIP</button>
+        <button type="button" class="primary-btn" onclick="CrmConverter.sendToWorkbench()" style="margin-top: 0;">⚡ Send Directly to EQC Workbench</button>
+        <div id="crmConvStatus" style="font-size: 10.5px; color: #b5b8c5; margin-top: 6px; line-height: 1.4;"></div>
+      </div>
+    </div>
 
     <!-- ===================================================================
          TAB 1: UPLOAD SURVEY DATA & DATUM FIX
          =================================================================== -->
-    <div id="tab-upload" class="tab-content">
-      <div class="section-title">1A. Upload 16-ASCII Survey Package</div>
-      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
-        <div class="drop-zone-title">📁 Choose or Drag &amp; Drop 16-ASCII File(s)</div>
-        <div class="drop-zone-desc">Supports 16-ASCII (.ZIP), .FBK, .TPS, .COR, .LOT, or CSV</div>
-        <input type="file" id="fileInput" multiple style="display: none;" onchange="handleFileSelect(event)">
-      </div>
-
-      <div class="card-panel" style="padding: 10px 12px; margin-bottom: 12px;">
-        <label style="margin-bottom: 5px; color: #00f2ff;">Extraction Filter</label>
-        <select id="fbkImportMode">
-          <option value="eqc_full" selected>Standard (Traverse + Ties + PO/Subdivision)</option>
-          <option value="eqc_traverse">Main Traverse Only (Terabas)</option>
-          <option value="eqc_all">All Observations (Excl. Baseline 22 &amp; Zero-Bg)</option>
-        </select>
-        <div id="importSummaryBox" style="font-size: 11px; color: #8a8d9b; margin-top: 6px; line-height: 1.4;">
-          Ready to import 16-ASCII .ZIP, .FBK, .TPS, .COR, or .CSV files.
+    <div id="tab-upload" class="tab-content" style="display: none;">
+      <!-- Wrapper 1A: 16-ASCII Survey Upload -->
+      <div id="asciiUploadCardWrap">
+        <div class="section-title">1A. Upload 16-ASCII Survey Package</div>
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          <div class="drop-zone-title">📁 Choose or Drag &amp; Drop 16-ASCII File(s)</div>
+          <div class="drop-zone-desc">Supports 16-ASCII (.ZIP), .FBK, .TPS, .COR, .LOT, or CSV</div>
+          <input type="file" id="fileInput" multiple style="display: none;" onchange="handleFileSelect(event)">
         </div>
-      </div>
 
-      <div class="form-group" style="margin-bottom: 10px;">
-        <label>Or Paste Raw File Content:</label>
-        <textarea id="importPasteArea" style="min-height: 95px;" placeholder="Paste .FBK, .TPS, or KDE .TXT content here..."></textarea>
-      </div>
-
-      <label class="toggle-item" style="margin-bottom: 8px; font-size: 12px;">
-        <span>Clear previous 16-ASCII job before importing</span>
-        <input type="checkbox" id="clearBeforeImportToggle" checked>
-      </label>
-
-      <div class="inline-inputs" style="margin-bottom: 8px;">
-        <button type="button" class="primary-btn" onclick="parseAndImportData()" style="margin-top: 0;">⚡ Process Data</button>
-        <button type="button" class="primary-btn btn-danger" onclick="clearAllJobData()" style="margin-top: 0; width: 42%;">🗑️ Reset</button>
-      </div>
-      <div class="inline-inputs" style="margin-bottom: 12px;">
-        <button type="button" id="pickLotBtn" class="primary-btn btn-lot" onclick="togglePickLotMode()" style="margin-top: 0;">🎯 Pick Lot Stones Manually</button>
-        <button type="button" class="primary-btn" onclick="document.getElementById('crmZipInput').click()" style="margin-top: 0; background: #6d28d9; border-color: #8b5cf6;">🛰️ Load CRM .ZIP</button>
-        <input type="file" id="crmZipInput" accept=".zip,.crm,.crd" style="display: none;" onchange="handleCrmZipUpload(event)">
-      </div>
-
-      <!-- Segregated Base Star*Net NDCDB Block (.DAT) Panel -->
-      <div class="card-panel" style="padding: 10px 12px; margin-bottom: 14px; border-color: #3b2f1e;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px;">
-          <label style="margin:0; color:#f59e0b;">Base Star*Net NDCDB Block (.DAT)</label>
-          <div style="display:flex; gap:4px;">
-            <button type="button" class="icon-btn" style="border-color:#f59e0b; color:#f59e0b;" onclick="document.getElementById('blockDatInput').click()">🧱 Load .DAT</button>
-            <button type="button" class="icon-btn" style="border-color:#00f2ff; color:#00f2ff;" onclick="runBlockLeastSquares()">⚖️ Adjust Block</button>
-            <button type="button" class="icon-btn" style="color:#ff5566;" onclick="resetBlockState(); clearBlockLsaResults(); renderMapLayers();" title="Clear Block Layer">✕</button>
+        <div class="card-panel" style="padding: 10px 12px; margin-bottom: 12px;">
+          <label style="margin-bottom: 5px; color: #00f2ff;">Extraction Filter</label>
+          <select id="fbkImportMode">
+            <option value="eqc_full" selected>Standard (Traverse + Ties + PO/Subdivision)</option>
+            <option value="eqc_traverse">Main Traverse Only (Terabas)</option>
+            <option value="eqc_all">All Observations (Excl. Baseline 22 &amp; Zero-Bg)</option>
+          </select>
+          <div id="importSummaryBox" style="font-size: 11px; color: #8a8d9b; margin-top: 6px; line-height: 1.4;">
+            Ready to import 16-ASCII .ZIP, .FBK, .TPS, .COR, or .CSV files.
           </div>
-          <input type="file" id="blockDatInput" accept=".dat,.pts" style="display:none;" onchange="handleBlockDatUpload(event)">
         </div>
-        <div id="blockSummaryBox" style="font-size: 11px; color: #8a8d9b; line-height: 1.4;">
-          No NDCDB block .DAT loaded.
+
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label>Or Paste Raw File Content:</label>
+          <textarea id="importPasteArea" style="min-height: 85px;" placeholder="Paste .FBK, .TPS, or KDE .TXT content here..."></textarea>
         </div>
-        <div id="blockLsaSummaryBox" style="font-size: 11px; color: #cbd5e1; line-height: 1.4;"></div>
-      </div>
 
-      <div class="section-title">
-        <span>1B. Cadastral CRS &amp; Datum Fix</span>
-        <button type="button" id="pickDatumBtn" class="icon-btn" onclick="togglePickDatum()" title="Click a station on map to set as Fix">🎯 PICK FIX</button>
-      </div>
-
-      <div class="card-panel">
-        <label>Malaysian State Cadastral CRS</label>
-        <select id="crsSelect" onchange="onCrsChange()" style="margin-bottom: 10px;">
-          <option value="johor_gdm2000" selected>Johor Cassini (GDM2000)</option>
-          <option value="johor_kertau">Johor Cassini (Kertau 1948)</option>
-          <option value="selangor_gdm2000">Selangor &amp; KL Cassini (GDM2000)</option>
-          <option value="selangor_kertau">Selangor &amp; KL Cassini (Kertau 1948)</option>
-          <option value="perak_gdm2000">Perak Cassini (GDM2000)</option>
-          <option value="perak_kertau">Perak Cassini (Kertau 1948)</option>
-          <option value="kedah_gdm2000">Kedah &amp; Perlis Cassini (GDM2000)</option>
-          <option value="kedah_kertau">Kedah &amp; Perlis Cassini (Kertau 1948)</option>
-          <option value="penang_gdm2000">Penang Cassini (GDM2000)</option>
-          <option value="penang_kertau">Penang Cassini (Kertau 1948)</option>
-          <option value="n9_gdm2000">NS &amp; Melaka Cassini (GDM2000)</option>
-          <option value="n9_kertau">NS &amp; Melaka Cassini (Kertau 1948)</option>
-          <option value="pahang_gdm2000">Pahang Cassini (GDM2000)</option>
-          <option value="pahang_kertau">Pahang Cassini (Kertau 1948)</option>
-          <option value="kelantan_gdm2000">Kelantan Cassini (GDM2000)</option>
-          <option value="kelantan_kertau">Kelantan Cassini (Kertau 1948)</option>
-          <option value="terengganu_gdm2000">Terengganu Cassini (GDM2000)</option>
-          <option value="terengganu_kertau">Terengganu Cassini (Kertau 1948)</option>
-          <option value="custom">Custom WGS84 Lat/Long Fix</option>
-        </select>
-
-        <label>Fix Station ID</label>
-        <input type="text" id="initialStn" placeholder="e.g. 1 or 7" style="margin-bottom: 8px;">
+        <label class="toggle-item" style="margin-bottom: 8px; font-size: 12px;">
+          <span>Clear previous 16-ASCII job before importing</span>
+          <input type="checkbox" id="clearBeforeImportToggle" checked>
+        </label>
 
         <div class="inline-inputs" style="margin-bottom: 8px;">
-          <div>
-            <label>Easting (X)</label>
-            <input type="number" step="0.001" id="datumE" placeholder="0.000">
+          <button type="button" class="primary-btn" onclick="parseAndImportData()" style="margin-top: 0;">⚡ Process Data</button>
+          <button type="button" class="primary-btn btn-danger" onclick="clearAllJobData()" style="margin-top: 0; width: 42%;">🗑️ Reset</button>
+        </div>
+        <div class="inline-inputs" style="margin-bottom: 12px;">
+          <button type="button" id="pickLotBtn" class="primary-btn btn-lot" onclick="togglePickLotMode()" style="margin-top: 0;">🎯 Pick Lot Stones Manually</button>
+          <button type="button" class="primary-btn" onclick="document.getElementById('crmZipInput').click()" style="margin-top: 0; background: #6d28d9; border-color: #8b5cf6;">🛰️ Load CRM .ZIP</button>
+          <input type="file" id="crmZipInput" accept=".zip,.crm,.crd" style="display: none;" onchange="handleCrmZipUpload(event)">
+        </div>
+      </div>
+
+      <!-- Wrapper 1B: Segregated Base Star*Net NDCDB Block (.DAT) Panel -->
+      <div id="datBlockCardWrap">
+        <div class="section-title">Star*Net NDCDB Block (.DAT)</div>
+        <div class="card-panel" style="padding: 10px 12px; margin-bottom: 14px; border-color: #3b2f1e;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px;">
+            <label style="margin:0; color:#f59e0b;">Base Star*Net NDCDB Block (.DAT)</label>
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="icon-btn" style="border-color:#f59e0b; color:#f59e0b;" onclick="document.getElementById('blockDatInput').click()">🧱 Load .DAT</button>
+              <button type="button" class="icon-btn" style="border-color:#00f2ff; color:#00f2ff;" onclick="runBlockLeastSquares()">⚖️ Adjust Block</button>
+              <button type="button" class="icon-btn" style="color:#ff5566;" onclick="resetBlockState(); clearBlockLsaResults(); renderMapLayers();" title="Clear Block Layer">✕</button>
+            </div>
+            <input type="file" id="blockDatInput" accept=".dat,.pts" style="display:none;" onchange="handleBlockDatUpload(event)">
           </div>
-          <div>
-            <label>Northing (Y)</label>
-            <input type="number" step="0.001" id="datumN" placeholder="0.000">
+          <div id="blockSummaryBox" style="font-size: 11px; color: #8a8d9b; line-height: 1.4;">
+            No NDCDB block .DAT loaded.
           </div>
+          <div id="blockLsaSummaryBox" style="font-size: 11px; color: #cbd5e1; line-height: 1.4;"></div>
+        </div>
+      </div>
+
+      <!-- Wrapper 1C: Cadastral CRS & Datum Fix -->
+      <div id="crsDatumCardWrap">
+        <div class="section-title">
+          <span>Cadastral CRS &amp; Datum Fix</span>
+          <button type="button" id="pickDatumBtn" class="icon-btn" onclick="togglePickDatum()" title="Click a station on map to set as Fix">🎯 PICK FIX</button>
         </div>
 
-        <div id="customGpsBlock" style="display: none;">
+        <div class="card-panel">
+          <label>Malaysian State Cadastral CRS</label>
+          <select id="crsSelect" onchange="onCrsChange()" style="margin-bottom: 10px;">
+            <option value="johor_gdm2000" selected>Johor Cassini (GDM2000)</option>
+            <option value="johor_kertau">Johor Cassini (Kertau 1948)</option>
+            <option value="selangor_gdm2000">Selangor &amp; KL Cassini (GDM2000)</option>
+            <option value="selangor_kertau">Selangor &amp; KL Cassini (Kertau 1948)</option>
+            <option value="perak_gdm2000">Perak Cassini (GDM2000)</option>
+            <option value="perak_kertau">Perak Cassini (Kertau 1948)</option>
+            <option value="kedah_gdm2000">Kedah &amp; Perlis Cassini (GDM2000)</option>
+            <option value="kedah_kertau">Kedah &amp; Perlis Cassini (Kertau 1948)</option>
+            <option value="penang_gdm2000">Penang Cassini (GDM2000)</option>
+            <option value="penang_kertau">Penang Cassini (Kertau 1948)</option>
+            <option value="n9_gdm2000">NS &amp; Melaka Cassini (GDM2000)</option>
+            <option value="n9_kertau">NS &amp; Melaka Cassini (Kertau 1948)</option>
+            <option value="pahang_gdm2000">Pahang Cassini (GDM2000)</option>
+            <option value="pahang_kertau">Pahang Cassini (Kertau 1948)</option>
+            <option value="kelantan_gdm2000">Kelantan Cassini (GDM2000)</option>
+            <option value="kelantan_kertau">Kelantan Cassini (Kertau 1948)</option>
+            <option value="terengganu_gdm2000">Terengganu Cassini (GDM2000)</option>
+            <option value="terengganu_kertau">Terengganu Cassini (Kertau 1948)</option>
+            <option value="custom">Custom WGS84 Lat/Long Fix</option>
+          </select>
+
+          <label>Fix Station ID</label>
+          <input type="text" id="initialStn" placeholder="e.g. 1 or 7" style="margin-bottom: 8px;">
+
           <div class="inline-inputs" style="margin-bottom: 8px;">
             <div>
-              <label>GPS Lat (°N)</label>
-              <input type="number" step="0.000001" id="datumLat" value="1.465500">
+              <label>Easting (X)</label>
+              <input type="number" step="0.001" id="datumE" placeholder="0.000">
             </div>
             <div>
-              <label>GPS Long (°E)</label>
-              <input type="number" step="0.000001" id="datumLng" value="103.757800">
+              <label>Northing (Y)</label>
+              <input type="number" step="0.001" id="datumN" placeholder="0.000">
             </div>
           </div>
-        </div>
 
-        <button type="button" class="primary-btn btn-datum" onclick="addOrUpdateFixPoint()">🔺 Set / Shift Datum Fix Point</button>
+          <div id="customGpsBlock" style="display: none;">
+            <div class="inline-inputs" style="margin-bottom: 8px;">
+              <div>
+                <label>GPS Lat (°N)</label>
+                <input type="number" step="0.000001" id="datumLat" value="1.465500">
+              </div>
+              <div>
+                <label>GPS Long (°E)</label>
+                <input type="number" step="0.000001" id="datumLng" value="103.757800">
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="primary-btn btn-datum" onclick="addOrUpdateFixPoint()">🔺 Set / Shift Datum Fix Point</button>
+        </div>
       </div>
     </div>
 
@@ -759,6 +804,67 @@
   </div>
 </div>
 
+<!-- Development Phase & Proposed Workflow Pop-Up Modal -->
+<div class="modal-overlay" id="devNoticeModal" style="display: flex; z-index: 2500;">
+  <div class="modal-box" style="width: 540px; max-width: 94vw; max-height: 90vh; overflow-y: auto; border: 1px solid #00f2ff; background: #121520;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #242a3d; padding-bottom: 8px;">
+      <span style="font-size: 14px; font-weight: 800; color: #ffea00; letter-spacing: 0.4px;">🚧 NOTIS PEMBANGUNAN SISTEM (BETA)</span>
+      <span style="font-size: 10px; font-weight: 800; background: rgba(0, 242, 255, 0.12); color: #00f2ff; padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(0, 242, 255, 0.3);">DEVELOPMENT PHASE</span>
+    </div>
+
+    <p style="font-size: 12px; color: #d8dce8; line-height: 1.55; margin-bottom: 12px;">
+      Platform <b>JUPEM-JOHOR-WORKBENCH</b> ini masih dalam fasa pembangunan dan pengujian dalaman bagi menyokong aliran kerja ukur kadaster berasaskan GNSS (lot berskala besar &amp; pulau-pulau terpencil).
+    </p>
+
+    <div style="font-size: 11px; font-weight: 800; color: #00f2ff; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
+      Aliran Kerja Cadangan (Workflow):
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px;">
+      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #00f2ff; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
+        <b style="color: #00f2ff;">1. Buka Fail</b> <span style="color: #94a3b8;">(Seksyen UHMT – Cawangan ePU)</span>
+      </div>
+      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
+
+      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #a855f7; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
+        <b style="color: #d8b4fe;">2. Wujudkan titik CRM sebagai tanda sempadan panduan untuk Pasukan Kerja Luar</b> <span style="color: #94a3b8;">(Seksyen UHMT – Cawangan CRM)</span>
+      </div>
+      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
+
+      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #f59e0b; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
+        <b style="color: #fcd34d;">3. Jalankan kerja luar iaitu penanaman tanda sempadan dan cerapan GNSS menggunakan kaedah Static / Rapid Static</b> <span style="color: #94a3b8;">(Pejabat Ukur Daerah)</span>
+      </div>
+      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
+
+      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #a855f7; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
+        <b style="color: #d8b4fe;">4. Memproses dan membuat semakan kualiti ke atas cerapan GNSS yang telah dibuat</b> <span style="color: #94a3b8;">(Seksyen UHMT – Cawangan CRM)</span>
+      </div>
+      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
+
+      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #10b981; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
+        <b style="color: #6ee7b7;">5. Melaksanakan penukaran format daripada format .CRM kepada format .16Ascii</b> <span style="color: #94a3b8;">(Pejabat Ukur Daerah – Menggunakan JUPEM-JOHOR-WORKBENCH)</span>
+      </div>
+      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
+
+      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #38bdf8; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
+        <b style="color: #7dd3fc;">6. Menyemak kualiti ukuran dan pelarasan ke NDCDB</b> <span style="color: #94a3b8;">(Seksyen PDUK – Cawangan EQC)</span>
+      </div>
+      <div style="text-align: center; color: #475569; font-size: 10px; line-height: 0.7;">▼</div>
+
+      <div style="background: #181d2b; border: 1px solid #273047; border-left: 3px solid #ef4444; border-radius: 5px; padding: 7px 10px; font-size: 11.5px; color: #e2e8f0; line-height: 1.4;">
+        <b style="color: #fca5a5;">7. Penyediaan Pelan Akui (PA) dan B1</b> <span style="color: #94a3b8;">(Seksyen PPK – Cawangan PB)</span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #242a3d; padding-top: 10px;">
+      <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8; margin: 0; cursor: pointer;">
+        <input type="checkbox" id="hideDevNoticeToday"> Jangan papar lagi hari ini
+      </label>
+      <button type="button" class="primary-btn" style="width: auto; margin: 0; padding: 7px 18px;" onclick="closeDevNoticeModal()">Faham &amp; Teruskan ➔</button>
+    </div>
+  </div>
+</div>
+
 <!-- Datum Configuration Modal -->
 <div class="modal-overlay" id="datumModal">
   <div class="modal-box">
@@ -787,6 +893,24 @@
     <button type="button" class="primary-btn btn-secondary" onclick="closeDatumModal()" style="margin-top: 6px;">Cancel</button>
   </div>
 </div>
+
+<script>
+  (function () {
+    const todayKey = 'jupem_wb_notice_' + new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem(todayKey) === '1') {
+      const m = document.getElementById('devNoticeModal');
+      if (m) m.style.display = 'none';
+    }
+    window.closeDevNoticeModal = function () {
+      const cb = document.getElementById('hideDevNoticeToday');
+      if (cb && cb.checked) {
+        localStorage.setItem(todayKey, '1');
+      }
+      const m = document.getElementById('devNoticeModal');
+      if (m) m.style.display = 'none';
+    };
+  })();
+</script>
 
 <!-- Modular Application Scripts (Loaded in Dependency Order) -->
 <script src="js/state.js"></script>

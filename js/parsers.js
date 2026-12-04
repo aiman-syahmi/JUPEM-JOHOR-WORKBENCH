@@ -1,6 +1,7 @@
 /**
  * js/parsers.js — High-Speed 16-ASCII (.ZIP), .FBK, .TPS, .COR/.COO, .LOT/.BDY & Star*Net Parsers
  * Segregates Base NDCDB Block (.DAT) into blockState while keeping 16-ASCII survey data in points[]/legs[].
+ * Filters out mixed-job ZIP leftovers and unreferenced orphan .COR/.PTS stations.
  * Copyright © CPDG Johor
  */
 
@@ -420,6 +421,16 @@ function processMultipleFiles(fileList) {
       return;
     }
 
+    // Filter out foreign job files if a ZIP contains mixed job prefixes (e.g. PUJ24_2023 + leftover PUJ304_2021)
+    var primaryFbk = allEntries.find(e => e.ext === 'FBK');
+    if (primaryFbk) {
+      var primaryPrefix = primaryFbk.name.replace(/\.fbk$/i, '').toUpperCase();
+      allEntries = allEntries.filter(e => {
+        var stem = e.name.replace(/\.[^.]+$/, '').toUpperCase();
+        return stem === primaryPrefix || e.ext === 'EDM';
+      });
+    }
+
     var clearToggle = document.getElementById('clearBeforeImportToggle');
     if (clearToggle && clearToggle.checked) {
       resetJobState();
@@ -808,6 +819,16 @@ async function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawTe
     if (document.getElementById('datumN')) document.getElementById('datumN').value = anchor.n.toFixed(3);
   }
 
+  // Collect stations actually referenced by .FBK legs, .TPS blocks, or datum fixes so orphan .COR/.PTS rows are ignored
+  var referencedStns = new Set(datumPoints);
+  for (var li2 = 0; li2 < legs.length; li2++) {
+    referencedStns.add(legs[li2].from);
+    referencedStns.add(legs[li2].to);
+  }
+  tpsLots.forEach(l => l.nodes.forEach(n => referencedStns.add(n)));
+  tpsCircuits.forEach(c => c.nodes.forEach(n => referencedStns.add(n)));
+  tpsControlPts.forEach(k => referencedStns.add(k.id));
+
   var coordSnapSource = '';
   var adjIds = Object.keys(adjustedCoordsMap);
   if (adjIds.length > 0) {
@@ -820,12 +841,14 @@ async function parseAndImportData(preserveAuxState, fallbackBdyLots, directRawTe
         pt.e = adj.e;
         pt.n = adj.n;
         if (adj.markType && (!pt.markType || pt.markType === 'STN')) pt.markType = adj.markType;
-      } else {
+      } else if (referencedStns.size === 0 || referencedStns.has(stnId)) {
         var addedPt = { id: stnId, e: adj.e, n: adj.n, markType: adj.markType || 'BKL' };
         points.push(addedPt);
         pointsById[stnId] = addedPt;
       }
-      if (adj.isFixed && !datumPoints.includes(stnId)) datumPoints.push(stnId);
+      if (adj.isFixed && pointsById[stnId] && !datumPoints.includes(stnId)) {
+        datumPoints.push(stnId);
+      }
     }
     if (datumPoints.length > 0) {
       var dPt = pointsById[datumPoints[0]];
