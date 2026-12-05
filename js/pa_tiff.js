@@ -909,3 +909,101 @@ function comparePaLineWithSurvey() {
     `${dBgSec >= 0 ? '+' : ''}${dBgSec.toFixed(1)}" | ${dDistMm >= 0 ? '+' : ''}${dDistMm.toFixed(1)} mm</b> ` +
     `${withinTol ? '✅ Within PA Tolerance' : '⚠️ Exceeds Tolerance'}`;
 }
+
+/* ==========================================================================
+   MANUAL GCP COORDINATE INPUT SUPPORT (CASSINI E/N OR WGS84 LAT/LONG)
+   ========================================================================== */
+
+window.onPaGcpCoordTypeChange = function () {
+  const mode = document.getElementById('paGcpCoordType')?.value || 'cassini';
+  const e1 = document.getElementById('paGcp1East');
+  const n1 = document.getElementById('paGcp1North');
+  const e2 = document.getElementById('paGcp2East');
+  const n2 = document.getElementById('paGcp2North');
+
+  if (mode === 'wgs84') {
+    if (e1) { e1.placeholder = 'Lat 1 (°N)'; e1.step = '0.000001'; }
+    if (n1) { n1.placeholder = 'Long 1 (°E)'; n1.step = '0.000001'; }
+    if (e2) { e2.placeholder = 'Lat 2 (°N)'; e2.step = '0.000001'; }
+    if (n2) { n2.placeholder = 'Long 2 (°E)'; n2.step = '0.000001'; }
+  } else {
+    if (e1) { e1.placeholder = 'Easting 1 (X)'; e1.step = '0.001'; }
+    if (n1) { n1.placeholder = 'Northing 1 (Y)'; n1.step = '0.001'; }
+    if (e2) { e2.placeholder = 'Easting 2 (X)'; e2.step = '0.001'; }
+    if (n2) { n2.placeholder = 'Northing 2 (Y)'; n2.step = '0.001'; }
+  }
+};
+
+window.applyManualGcpCoordinates = function () {
+  const mode = document.getElementById('paGcpCoordType')?.value || 'cassini';
+  const v1a = parseFloat(document.getElementById('paGcp1East')?.value);
+  const v1b = parseFloat(document.getElementById('paGcp1North')?.value);
+  const v2a = parseFloat(document.getElementById('paGcp2East')?.value);
+  const v2b = parseFloat(document.getElementById('paGcp2North')?.value);
+  const statusEl = document.getElementById('paTiffStatus');
+
+  if (!Number.isFinite(v1a) || !Number.isFinite(v1b) || !Number.isFinite(v2a) || !Number.isFinite(v2b)) {
+    if (statusEl) {
+      statusEl.innerHTML = mode === 'wgs84'
+        ? '<span style="color:#ff5566;">⚠️ Enter valid Latitude (°N) &amp; Longitude (°E) for Pin 1 and Pin 2.</span>'
+        : '<span style="color:#ff5566;">⚠️ Enter valid Cassini Easting (X) &amp; Northing (Y) for Pin 1 and Pin 2.</span>';
+    }
+    return;
+  }
+
+  let ll1 = null;
+  let ll2 = null;
+  const crsKey = document.getElementById('crsSelect')?.value || 'johor_gdm2000';
+
+  if (mode === 'wgs84') {
+    if (Math.abs(v1a) > 90 || Math.abs(v2a) > 90 || Math.abs(v1b) > 180 || Math.abs(v2b) > 180) {
+      if (statusEl) statusEl.innerHTML = '<span style="color:#ff5566;">⚠️ Invalid Lat/Long range (Lat must be ±90°, Long ±180°).</span>';
+      return;
+    }
+    ll1 = { lat: v1a, lng: v1b };
+    ll2 = { lat: v2a, lng: v2b };
+  } else {
+    if (typeof cassiniToLatLng !== 'function') {
+      if (statusEl) statusEl.textContent = '⚠️ CRS converter (js/crs.js) not loaded.';
+      return;
+    }
+    ll1 = cassiniToLatLng(v1a, v1b, crsKey);
+    ll2 = cassiniToLatLng(v2a, v2b, crsKey);
+  }
+
+  if (!ll1 || !ll2) {
+    if (statusEl) statusEl.textContent = '⚠️ Could not convert GCP coordinates.';
+    return;
+  }
+
+  const plan = (typeof getActivePaPlan === 'function')
+    ? getActivePaPlan()
+    : (window.paPlans && window.activePaPlanId ? window.paPlans[window.activePaPlanId] : null);
+
+  if (!plan || !plan.imgPts || plan.imgPts.length < 2) {
+    if (statusEl) {
+      statusEl.innerHTML = '<span style="color:#ffea00;">📍 First click <b>Snap PA to Map</b> and pick Pin 1 &amp; Pin 2 on the PA image, then click <b>Apply GCPs</b>.</span>';
+    }
+    return;
+  }
+
+  plan.mapPts = [
+    L.latLng(ll1.lat, ll1.lng),
+    L.latLng(ll2.lat, ll2.lng)
+  ];
+
+  if (typeof updatePaPlanOverlayTransform === 'function') {
+    updatePaPlanOverlayTransform(plan);
+  } else if (typeof renderAllPaOverlays === 'function') {
+    renderAllPaOverlays();
+  }
+
+  if (window.map && typeof map.fitBounds === 'function') {
+    map.fitBounds(L.latLngBounds(plan.mapPts).pad(0.35));
+  }
+
+  if (statusEl) {
+    const label = mode === 'wgs84' ? 'WGS84 Lat/Long' : `Cassini (${crsKey})`;
+    statusEl.innerHTML = `<span style="color:#00f2ff;">✅ PA snapped via manual ${label} GCPs.</span>`;
+  }
+};
