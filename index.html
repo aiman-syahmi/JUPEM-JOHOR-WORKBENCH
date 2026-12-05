@@ -16,10 +16,10 @@
   <meta name="application-name" content="JUPEM Johor Workbench">
 
   <!-- iPad / iOS Home Screen App Icon -->
-  <link rel="apple-touch-icon" sizes="180x180" href="css/IMG_4026.jpg">
+  <link rel="apple-touch-icon" sizes="180x180" href="css/IMG_4026.jpeg">
 
   <!-- Desktop & Mobile Browser Tab Favicon -->
-  <link rel="icon" type="image/jpeg" href="css/IMG_4026.jpg">
+  <link rel="icon" type="image/jpeg" href="css/IMG_4026.jpeg">
 
   <!-- Bootstrap 5.3 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
@@ -1163,7 +1163,7 @@
 <!-- Bootstrap 5.3 JS Bundle -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 
-<!-- Modular Application Scripts (Loaded in Dependency Order) -->
+<!-- Modular Application Scripts (All 12 Modules in Dependency Order) -->
 <script src="js/state.js"></script>
 <script src="js/crs.js"></script>
 <script src="js/parsers.js"></script>
@@ -1177,8 +1177,39 @@
 <script src="js/crm_converter.js"></script>
 <script src="js/main.js"></script>
 
-<!-- Resilient Map Initialization & Resize Guard -->
+<!-- Resilient Map Initialization, File Router & Error Diagnostic Guard -->
 <script>
+  window.addEventListener('error', function (e) {
+    const box = document.getElementById('importSummaryBox');
+    if (box) {
+      box.innerHTML = `<span class="text-danger fw-bold">⚠️ Script Error:</span> ${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`;
+    }
+  });
+
+  if (typeof window.handleUnifiedFileSelect !== 'function') {
+    window.handleUnifiedFileSelect = function (event) {
+      const files = event?.target?.files;
+      const box = document.getElementById('importSummaryBox');
+      if (!files || !files.length) {
+        if (box) box.textContent = '⚠️ No file received from file picker.';
+        return;
+      }
+      if (box) box.innerHTML = `<span class="text-info">⏳ Reading <b>${files[0].name}</b> (${files.length} file)...</span>`;
+      try {
+        if (typeof routeIncomingFiles === 'function') {
+          routeIncomingFiles(files);
+        } else if (typeof handleFileSelect === 'function') {
+          handleFileSelect(event);
+        } else if (box) {
+          box.innerHTML = '<span class="text-danger">⚠️ Parser functions not loaded. Check js/parsers.js &amp; js/main.js.</span>';
+        }
+      } catch (err) {
+        if (box) box.innerHTML = `<span class="text-danger">⚠️ Import failed:</span> ${err.message}`;
+        console.error(err);
+      }
+    };
+  }
+
   window.addEventListener('load', function () {
     setTimeout(function () {
       if (!window.map && typeof initLeafletMap === 'function') {
