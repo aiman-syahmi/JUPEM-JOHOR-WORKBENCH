@@ -15,10 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="JUPEM Johor Workbench">
 
-  <!-- iPad / iOS Home Screen App Icon -->
   <link rel="apple-touch-icon" sizes="180x180" href="css/IMG_4026.jpg">
-
-  <!-- Desktop & Mobile Browser Tab Favicon -->
   <link rel="icon" type="image/jpeg" href="css/IMG_4026.jpg">
 
   <!-- Bootstrap 5.3 CSS -->
@@ -53,38 +50,49 @@
 <div class="global-toast" id="globalToast"></div>
 
 <!-- ===================================================================
-     FIXED TOP BOOTLEAF NAVBAR
+     STREAMLINED SINGLE-ROW TOP BOOTLEAF NAVBAR
      =================================================================== -->
 <nav class="navbar navbar-expand navbar-dark fixed-top bootleaf-navbar px-2 px-md-3">
-  <div class="container-fluid p-0 d-flex align-items-center justify-content-between gap-2">
-    <div class="d-flex align-items-center gap-2">
-      <a class="navbar-brand fw-bold d-flex align-items-center gap-2 m-0" href="#" onclick="event.preventDefault(); zoomExtents();">
-        <span>🛰️ JUPEM JOHOR WORKBENCH</span>
-        <span class="badge rounded-pill text-bg-info bg-opacity-25 text-info border border-info-subtle d-none d-sm-inline-block" style="font-size: 9.5px;">BOOTLEAF · EQC</span>
-      </a>
-    </div>
+  <div class="container-fluid p-0 d-flex align-items-center justify-content-between gap-2 flex-nowrap">
+    <a class="navbar-brand fw-bold d-flex align-items-center gap-2 m-0 text-truncate" href="#" onclick="event.preventDefault(); zoomExtents();">
+      <span>🛰️ JUPEM JOHOR</span>
+      <span class="badge rounded-pill text-bg-info bg-opacity-25 text-info border border-info-subtle d-none d-sm-inline-block" style="font-size: 9.5px;">EQC WORKBENCH</span>
+    </a>
 
-    <div class="d-flex align-items-center gap-1 gap-md-2 flex-wrap justify-content-end">
-      <button type="button" class="btn btn-sm btn-outline-warning py-1 px-2" style="font-size: 11px;" onclick="showIpadInstallBanner()">
-        📥 Install App
-      </button>
-      <button type="button" class="btn btn-sm btn-outline-info py-1 px-2" style="font-size: 11px;" onclick="openDataGatewayModal()">
-        ⇄ Data Gateway
-      </button>
-      <button type="button" class="btn btn-sm btn-outline-light py-1 px-2" style="font-size: 11px;" onclick="toggleLeftSidebar()">
+    <div class="d-flex align-items-center gap-1 gap-md-2 flex-nowrap">
+      <button type="button" class="btn btn-sm btn-outline-light py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="toggleLeftSidebar()">
         🛠️ Tools
       </button>
-      <button type="button" class="btn btn-sm btn-outline-light py-1 px-2" style="font-size: 11px;" onclick="toggleRightSidebar()">
-        🗺️ Layers
-      </button>
-      <button type="button" class="btn btn-sm btn-outline-warning py-1 px-2" style="font-size: 11px;" onclick="togglePaTiffDrawer()">
-        📐 Georeferencer
-      </button>
-      <button type="button" class="btn btn-sm btn-outline-info py-1 px-2" style="font-size: 11px;" onclick="toggleGeminiDrawer()">
-        ✨ Ask Gemini
-      </button>
-      <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 d-none d-lg-inline-block" style="font-size: 11px;" onclick="document.getElementById('devNoticeModal').style.display='flex'">
-        ℹ️ Workflow
+
+      <!-- Consolidated Utilities Dropdown (Touch-Safe for iPad Safari/PWA) -->
+      <div class="position-relative" id="utilitiesDropdownWrap">
+        <button type="button" id="utilitiesMenuBtn" class="btn btn-sm btn-outline-warning py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="toggleUtilitiesMenu(event)">
+          ⚡ Utilities ▾
+        </button>
+        <div id="utilitiesMenuPanel" class="bg-dark border border-secondary-subtle rounded-3 shadow-lg py-1" style="display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 215px; z-index: 2800;">
+          <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); togglePaTiffDrawer();">
+            <span>📐</span><span>PA Georeferencer</span>
+          </button>
+          <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); openPrintLayoutModal();">
+            <span>🖨️</span><span>Print Layout Composer</span>
+          </button>
+          <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); openDataGatewayModal();">
+            <span>⇄</span><span>Data Gateway Modal</span>
+          </button>
+          <hr class="my-1 border-secondary-subtle">
+          <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); document.getElementById('devNoticeModal').style.display='flex';">
+            <span>ℹ️</span><span>Beta Workflow Guide</span>
+          </button>
+          <div id="installAppMenuItem">
+            <button type="button" class="dropdown-item text-warning py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); showIpadInstallBanner();">
+              <span>📥</span><span>Install to iPad Home</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-sm btn-outline-info py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="toggleGeminiDrawer()">
+        ✨ Gemini
       </button>
     </div>
   </div>
@@ -95,29 +103,30 @@
      =================================================================== -->
 <div id="workspaceContainer">
 
-  <!-- LEFT SIDEBAR: TOOLS -->
+  <!-- LEFT SIDEBAR: STREAMLINED TOOLS -->
   <aside id="leftSidebar" class="bootleaf-sidebar sidebar-left d-flex flex-column">
-    <div class="sidebar-header d-flex align-items-center justify-content-between px-3 py-2">
-      <span class="fw-bold text-info text-uppercase" style="font-size: 11.5px; letter-spacing: 0.6px;">🛠️ Tools</span>
+    <!-- Merged Single-Row Sidebar Header + Inline Mode Selector -->
+    <div class="sidebar-header d-flex align-items-center justify-content-between px-2 py-1 gap-2">
+      <div class="d-flex align-items-center gap-1 flex-grow-1 min-w-0">
+        <span class="fw-bold text-info text-nowrap" style="font-size: 11px;">🛠️ MODE:</span>
+        <select id="sidebarModeSelect" class="form-select form-select-sm bg-dark text-info border-info-subtle fw-bold py-0 px-2" style="font-size: 11px; height: 24px;" onchange="chooseGatewayMode(this.value)">
+          <option value="ascii" selected>16-ASCII (eKadaster)</option>
+          <option value="crm">CRM.zip → 16-ASCII</option>
+          <option value="dat">Star*Net .DAT (NDCDB)</option>
+        </select>
+      </div>
       <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleLeftSidebar(false)" title="Collapse Tools Sidebar">«</button>
     </div>
 
-    <!-- Active Mode Status Banner -->
-    <div id="activeDataModeBar" class="px-3 py-2 bg-black bg-opacity-50 border-bottom border-secondary-subtle justify-content-between align-items-center" style="display: flex; font-size: 11px;">
-      <span id="activeDataModeLabel" class="fw-bold text-info">Mode: 16-ASCII</span>
-      <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 10.5px;" onclick="openDataGatewayModal()">⇄ Switch</button>
-    </div>
-
-    <!-- Primary Workflow Navigation Tabs -->
+    <!-- Clean 3-Step Workflow Navigation Tabs -->
     <div class="tab-bar nav nav-pills nav-fill p-1 bg-black bg-opacity-25 border-bottom border-secondary-subtle gap-1">
-      <button class="tab-btn nav-link py-1 px-1" id="tabCrmConvBtn" onclick="switchTab('crm_conv')">🛰️ CRM</button>
-      <button class="tab-btn nav-link active py-1 px-1" id="tabUploadBtn" onclick="switchTab('upload')">1. Upload</button>
+      <button class="tab-btn nav-link active py-1 px-1" id="tabUploadBtn" onclick="switchPrimaryDataTab()">1. Data</button>
       <button class="tab-btn nav-link py-1 px-1" id="tabLogsBtn" onclick="switchTab('logs')">2. Logs</button>
       <button class="tab-btn nav-link py-1 px-1" id="tabCogoBtn" onclick="switchTab('cogo')">3. COGO</button>
     </div>
 
     <!-- =================================================================
-         TAB 0: MULTI-CRM (.ZIP) -> 16-ASCII CONVERTER
+         VIEW 1A: MULTI-CRM (.ZIP) -> 16-ASCII CONVERTER
          ================================================================= -->
     <div id="tab-crm_conv" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
       <div class="d-flex justify-content-between align-items-center mb-2">
@@ -211,13 +220,12 @@
     </div>
 
     <!-- =================================================================
-         TAB 1: UPLOAD SURVEY DATA & DATUM FIX
+         VIEW 1B: UPLOAD 16-ASCII / STAR*NET .DAT & DATUM FIX
          ================================================================= -->
     <div id="tab-upload" class="tab-content p-3 overflow-y-auto flex-grow-1">
-      <!-- Wrapper 1A: 16-ASCII Survey Upload -->
       <div id="asciiUploadCardWrap">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">1A. Upload 16-ASCII Survey Package</span>
+          <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">Upload 16-ASCII Survey Package</span>
           <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 10.5px;" onclick="clearAllJobData()">🗑️ Clear</button>
         </div>
 
@@ -270,7 +278,7 @@
         </div>
       </div>
 
-      <!-- Wrapper 1B: Segregated Base Star*Net NDCDB Block (.DAT) Panel -->
+      <!-- Segregated Base Star*Net NDCDB Block (.DAT) Panel -->
       <div id="datBlockCardWrap">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="text-uppercase fw-bold text-warning" style="font-size: 11px; letter-spacing: 0.5px;">Star*Net NDCDB Block (.DAT)</span>
@@ -294,7 +302,7 @@
         </div>
       </div>
 
-      <!-- Wrapper 1C: Cadastral CRS & Datum Fix -->
+      <!-- Cadastral CRS & Datum Fix -->
       <div id="crsDatumCardWrap">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">Cadastral CRS &amp; Datum Fix</span>
@@ -433,7 +441,7 @@
     </div>
 
     <!-- =================================================================
-         TAB 3: AUTOMATED COGO & EQC AUDIT (FROM 16-ASCII PACKAGE)
+         TAB 3: AUTOMATED COGO & EQC AUDIT
          ================================================================= -->
     <div id="tab-cogo" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
       <div class="text-uppercase fw-bold text-info mb-1" style="font-size: 11px; letter-spacing: 0.5px;">3A. Auto Lot Boundary Inverse &amp; Residuals</div>
@@ -530,7 +538,7 @@
   <main id="mapViewport" class="canvas-container flex-grow-1 position-relative">
     <div class="pick-banner" id="pickBanner">🎯 CLICK ANY STATION NODE ON MAP TO SET AS DATUM FIX</div>
 
-    <!-- Floating Re-open Pills when Sidebars are Collapsed -->
+    <!-- Floating Re-open Pills on Map Edges -->
     <button type="button" id="showLeftSidebarBtn" class="btn btn-sm btn-dark border-info text-info shadow floating-sidebar-pill pill-left" onclick="toggleLeftSidebar(true)" style="display: none;">
       🛠️ Tools »
     </button>
@@ -538,7 +546,6 @@
       « 🗺️ Layers
     </button>
 
-    <!-- Compact Map Navigation Toolbar -->
     <div class="toolbar">
       <button type="button" class="tool-btn" onclick="zoomIn()" title="Zoom In">Zoom +</button>
       <button type="button" class="tool-btn" onclick="zoomOut()" title="Zoom Out">Zoom −</button>
@@ -555,8 +562,8 @@
       <button type="button" id="toastDatumBtn" class="btn btn-sm btn-warning w-100 fw-bold text-dark">Set as Datum Fix</button>
     </div>
 
-    <!-- Floating Pelan Akui Georeferencer (.TIFF / .PDF) Drawer -->
-    <div id="paTiffDrawer" class="floating-tool-drawer" style="display: none; top: 52px; right: 14px; width: 400px; max-width: 92vw; height: 515px;">
+    <!-- Floating Pelan Akui Georeferencer (.TIFF / .PDF) Drawer with Manual Cassini / WGS84 GCPs -->
+    <div id="paTiffDrawer" class="floating-tool-drawer" style="display: none; top: 52px; right: 14px; width: 410px; max-width: 94vw; height: 590px; max-height: 88vh;">
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #262936; background: #141824; border-radius: 8px 8px 0 0;">
         <span style="font-weight: 800; font-size: 12px; color: #ffea00;">📐 PELAN AKUI GEOREFERENCER</span>
         <div style="display: flex; gap: 5px;">
@@ -574,14 +581,14 @@
       </div>
 
       <div id="paTiffStatus" style="font-size: 10.5px; color: #b5b8c5; padding: 5px 12px; border-bottom: 1px solid #222634;">
-        Click <b>➕ Add PA(s)</b> to load one or multiple signed Pelan Akui (.TIFF / .PDF).
+        Click <b>➕ Add PA(s)</b> to load signed Pelan Akui (.TIFF / .PDF).
       </div>
 
       <div id="paTiffViewport" style="position: relative; flex: 1; overflow: hidden; background: #0a0c12; cursor: grab;">
         <div id="paTiffEmptyState" onclick="document.getElementById('paTiffFileInput').click()" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #8a8d9b; font-size: 12px; cursor: pointer; text-align: center; padding: 20px;">
           <div style="font-size: 26px; margin-bottom: 6px;">🗺️</div>
-          <div>Click <b>➕ Add PA(s)</b> to load neighboring or previous Pelan Akui plans</div>
-          <div style="font-size: 10px; margin-top: 4px; opacity: 0.75;">Multi-file supported • Scroll to zoom • Drag to pan • Snap each PA to map</div>
+          <div>Click <b>➕ Add PA(s)</b> to load Pelan Akui plans</div>
+          <div style="font-size: 10px; margin-top: 4px; opacity: 0.75;">Pick 2 pins on image, then click map OR enter Cassini / WGS84 GCPs below</div>
         </div>
         <div id="paTiffStage" style="position: absolute; top: 0; left: 0; transform-origin: 0 0;">
           <img id="paTiffImg" style="display: none; max-width: none; user-select: none; pointer-events: none;">
@@ -597,6 +604,28 @@
           <button type="button" class="icon-btn" onclick="fitPaTiffInViewer()">Fit</button>
           <button type="button" id="paCalibrateBtn" class="icon-btn" style="flex: 1; border-color: #00f2ff; color: #00f2ff;" onclick="startPaTiffCalibration()">📍 Snap PA to Map (2-Point)</button>
           <button type="button" id="paUndoCalBtn" class="icon-btn" style="display: none; border-color: #ffea00; color: #ffea00;" onclick="undoPaTiffCalibrationStep()" title="Undo last picked point">↩ Undo</button>
+        </div>
+
+        <!-- Manual GCP Coordinate Entry (Cassini E/N or WGS84 Lat/Long) -->
+        <div style="background: #0d111b; border: 1px solid #252d42; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;">
+          <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+            <span class="fw-bold text-info" style="font-size: 10px; letter-spacing: 0.3px;">🎯 MANUAL GCPs:</span>
+            <select id="paGcpCoordType" onchange="onPaGcpCoordTypeChange()" class="form-select form-select-sm py-0 px-1" style="font-size: 10px; width: 132px;">
+              <option value="cassini" selected>Cassini (E, N)</option>
+              <option value="wgs84">WGS84 (Lat, Long)</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 10px;" onclick="applyManualGcpCoordinates()">Apply GCPs</button>
+          </div>
+          <div class="row g-1 mb-1 align-items-center">
+            <div class="col-2"><span class="badge text-bg-warning text-dark w-100" style="font-size: 9.5px;">Pin 1</span></div>
+            <div class="col-5"><input type="number" step="0.001" id="paGcp1East" class="form-control form-control-sm py-0 px-1" placeholder="Easting 1 (X)" style="font-size: 10.5px;"></div>
+            <div class="col-5"><input type="number" step="0.001" id="paGcp1North" class="form-control form-control-sm py-0 px-1" placeholder="Northing 1 (Y)" style="font-size: 10.5px;"></div>
+          </div>
+          <div class="row g-1 align-items-center">
+            <div class="col-2"><span class="badge text-bg-info text-dark w-100" style="font-size: 9.5px;">Pin 2</span></div>
+            <div class="col-5"><input type="number" step="0.001" id="paGcp2East" class="form-control form-control-sm py-0 px-1" placeholder="Easting 2 (X)" style="font-size: 10.5px;"></div>
+            <div class="col-5"><input type="number" step="0.001" id="paGcp2North" class="form-control form-control-sm py-0 px-1" placeholder="Northing 2 (Y)" style="font-size: 10.5px;"></div>
+          </div>
         </div>
 
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;">
@@ -673,7 +702,7 @@
       </div>
     </div>
 
-    <!-- Floating 2D Least Squares Adjustment Legend (Auto-Shown on Block LSA) -->
+    <!-- Floating 2D Least Squares Adjustment Legend -->
     <div id="lsaMapLegend" style="display: none; position: absolute; bottom: 28px; left: 14px; width: 230px; background: rgba(14, 18, 28, 0.94); border: 1px solid #2e364f; border-radius: 6px; z-index: 900; font-family: sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.65); backdrop-filter: blur(6px);">
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #141824; border-bottom: 1px solid #242a3b; border-radius: 6px 6px 0 0; font-size: 10.5px; font-weight: 800; color: #00f2ff;">
         <span>⚖️ BLOCK LSA LEGEND</span>
@@ -701,19 +730,18 @@
       </div>
     </div>
 
-    <div class="instructions d-none d-md-block">Drag: Pan | Scroll: Zoom | Click Station or Line to Inspect | ESC: Clear</div>
+    <div class="instructions d-none d-lg-block">Drag: Pan | Scroll: Zoom | Click Station or Line to Inspect | ESC: Clear</div>
     <div class="canvas-copyright" id="canvasCopyright">Copyright © CPDG Johor</div>
   </main>
 
   <!-- RIGHT SIDEBAR: MAP LAYERS & PLOT STYLE -->
   <aside id="rightSidebar" class="bootleaf-sidebar sidebar-right d-flex flex-column">
-    <div class="sidebar-header d-flex align-items-center justify-content-between px-3 py-2">
+    <div class="sidebar-header d-flex align-items-center justify-content-between px-3 py-1">
       <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleRightSidebar(false)" title="Collapse Map Layers Sidebar">»</button>
-      <span class="fw-bold text-info text-uppercase" style="font-size: 11.5px; letter-spacing: 0.6px;">🗺️ Map Layers</span>
+      <span class="fw-bold text-info text-uppercase" style="font-size: 11px; letter-spacing: 0.6px;">🗺️ Map Layers</span>
     </div>
 
     <div class="p-3 overflow-y-auto flex-grow-1 d-flex flex-column gap-3">
-
       <!-- Card 1: Base Maps & Grid -->
       <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
         <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-black bg-opacity-25" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#collapseBasemaps">
@@ -864,7 +892,7 @@
         </div>
       </div>
 
-      <!-- Card 4: Cadastral Legend (Preserves #mapLegend & #mapLegendBody for js/map.js) -->
+      <!-- Card 4: Cadastral Legend -->
       <div id="mapLegend" class="card bg-body-tertiary border-secondary-subtle shadow-sm">
         <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-black bg-opacity-25" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#collapseLegend">
           <span class="fw-bold text-info text-uppercase" style="font-size: 10.5px;">4. Cadastral Legend</span>
@@ -886,14 +914,131 @@
           </div>
         </div>
       </div>
-
     </div>
   </aside>
 
 </div>
 
 <!-- ===================================================================
-     STARTUP MODAL 1: DATA SOURCE GATEWAY
+     MODAL 1: PRINT LAYOUT COMPOSER
+     =================================================================== -->
+<div class="modal-overlay" id="printLayoutModal" style="display: none; z-index: 2650;">
+  <div class="card bg-dark border-success shadow-lg" style="width: 96vw; max-width: 1180px; height: 92vh; display: flex; flex-direction: column;">
+    <div class="card-header d-flex align-items-center justify-content-between bg-black bg-opacity-50 border-secondary-subtle py-2 px-3">
+      <span class="fw-bold text-success" style="font-size: 13.5px;">🖨️ PRINT LAYOUT COMPOSER (PELAN SEMAKAN / PA)</span>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-success fw-bold" onclick="exportPrintSheetPdf()">📄 Export Vector PDF</button>
+        <button type="button" class="btn btn-sm btn-outline-light" onclick="window.print()">🖨️ Print</button>
+        <button type="button" class="btn-close btn-close-white btn-sm align-self-center" aria-label="Close" onclick="closePrintLayoutModal()"></button>
+      </div>
+    </div>
+
+    <div class="card-body p-0 d-flex flex-column flex-md-row overflow-hidden flex-grow-1">
+      <div class="p-3 bg-body-tertiary border-end border-secondary-subtle overflow-y-auto" style="width: 300px; max-width: 100%; flex-shrink: 0;">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Paper Size</label>
+            <select id="printPaperSelect" class="form-select form-select-sm" onchange="updatePrintSheetDimensions()">
+              <option value="a4_landscape" selected>A4 Landscape</option>
+              <option value="a4_portrait">A4 Portrait</option>
+              <option value="a3_landscape">A3 Landscape</option>
+              <option value="a3_portrait">A3 Portrait</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Scale</label>
+            <select id="printScaleSelect" class="form-select form-select-sm" onchange="applyPrintScale()">
+              <option value="fit" selected>Auto-Fit</option>
+              <option value="250">1 : 250</option>
+              <option value="500">1 : 500</option>
+              <option value="1000">1 : 1,000</option>
+              <option value="2500">1 : 2,500</option>
+              <option value="5000">1 : 5,000</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Plan Title</label>
+          <input type="text" id="printPlanTitleInput" class="form-control form-control-sm" value="PELAN SEMAKAN UKUR KADASTER (EQC)" oninput="updatePrintTitleBlockPreview()">
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">No. Fail Ukur</label>
+            <input type="text" id="printJobNoInput" class="form-control form-control-sm" placeholder="e.g. PUJ 123/2026" oninput="updatePrintTitleBlockPreview()">
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">No. Lot / PT</label>
+            <input type="text" id="printLotNoInput" class="form-control form-control-sm" placeholder="e.g. LOT 4512" oninput="updatePrintTitleBlockPreview()">
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Mukim / Daerah</label>
+            <input type="text" id="printMukimInput" class="form-control form-control-sm" placeholder="e.g. Pulai / JB" oninput="updatePrintTitleBlockPreview()">
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Keluasan</label>
+            <input type="text" id="printAreaInput" class="form-control form-control-sm" placeholder="Auto" oninput="updatePrintTitleBlockPreview()">
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Coordinate System</label>
+          <input type="text" id="printCrsInput" class="form-control form-control-sm" value="Johor Cassini (GDM2000)" oninput="updatePrintTitleBlockPreview()">
+        </div>
+
+        <div class="d-flex flex-column gap-1 small border-top border-secondary-subtle pt-2">
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="printCleanPaToggle" onchange="syncPrintPreviewLayers()">
+            <label class="form-check-label" for="printCleanPaToggle">Clean PA Mode (Hide Traverse/Ties)</label>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="printShowLabelsToggle" checked onchange="syncPrintPreviewLayers()">
+            <label class="form-check-label" for="printShowLabelsToggle">Show Bearing &amp; Distance</label>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="printShowStnToggle" checked onchange="syncPrintPreviewLayers()">
+            <label class="form-check-label" for="printShowStnToggle">Show Station / Stone IDs</label>
+          </div>
+        </div>
+      </div>
+
+      <div id="printPreviewStage" class="flex-grow-1 d-flex align-items-center justify-content-center p-3 overflow-auto" style="background: #0a0d14;">
+        <div id="printPaperSheet">
+          <div class="d-flex justify-content-between align-items-center px-1 pb-1" style="font-size: 9px; font-weight: 700;">
+            <span id="printTickTL">E 0.0 | N 0.0</span>
+            <span>U ▲ NORTH</span>
+          </div>
+
+          <div id="printPreviewMap"></div>
+
+          <div class="d-flex justify-content-end px-1 pt-1" style="font-size: 9px; font-weight: 700;">
+            <span id="printTickBR">E 0.0 | N 0.0</span>
+          </div>
+
+          <div class="mt-1 p-2 border border-dark d-flex justify-content-between align-items-start gap-2" style="font-size: 10px; background: #f8fafc;">
+            <div>
+              <div id="tbPlanTitle" class="fw-bold" style="font-size: 11px;">PELAN SEMAKAN UKUR KADASTER (EQC)</div>
+              <div><b>No. Fail:</b> <span id="tbJobNo">-</span> &nbsp;|&nbsp; <b>Mukim:</b> <span id="tbMukim">-</span></div>
+              <div><b>CRS:</b> <span id="tbCrs">Johor Cassini (GDM2000)</span></div>
+            </div>
+            <div class="text-end">
+              <div><b>No. Lot / PT:</b> <span id="tbLotNo">-</span></div>
+              <div><b>Keluasan:</b> <span id="tbArea">-</span></div>
+              <div><b>Skala:</b> <span id="tbScale">AUTO-FIT</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================
+     MODAL 2: DATA SOURCE GATEWAY
      =================================================================== -->
 <div class="modal-overlay" id="dataGatewayModal" style="display: flex; z-index: 2600;">
   <div class="card bg-dark border-info shadow-lg" style="width: 480px; max-width: 94vw;">
@@ -936,7 +1081,7 @@
 </div>
 
 <!-- ===================================================================
-     STARTUP MODAL 2: BETA WORKFLOW NOTICE
+     MODAL 3: BETA WORKFLOW NOTICE
      =================================================================== -->
 <div class="modal-overlay" id="devNoticeModal" style="display: none; z-index: 2500;">
   <div class="card bg-dark border-info shadow-lg" style="width: 560px; max-width: 94vw; max-height: 90vh; overflow-y: auto;">
@@ -990,7 +1135,7 @@
 </div>
 
 <!-- ===================================================================
-     MODAL 3: DATUM CONFIGURATION
+     MODAL 4: DATUM CONFIGURATION
      =================================================================== -->
 <div class="modal-overlay" id="datumModal">
   <div class="card bg-dark border-warning shadow-lg" style="width: 360px; max-width: 92vw;">
@@ -1022,7 +1167,7 @@
 </div>
 
 <!-- ===================================================================
-     MODAL 4: IPAD INSTALLATION INSTRUCTIONS
+     MODAL 5: IPAD INSTALLATION INSTRUCTIONS
      =================================================================== -->
 <div class="modal-overlay" id="ipadInstallModal" style="display: none; z-index: 2700;">
   <div class="card bg-dark border-warning shadow-lg" style="width: 420px; max-width: 94vw;">
@@ -1031,7 +1176,6 @@
       <button type="button" class="btn-close btn-close-white btn-sm" aria-label="Close" onclick="closeIpadInstallBanner()"></button>
     </div>
     <div class="card-body p-3 text-center">
-      <!-- App Icon Preview from css/IMG_4026.jpg -->
       <div class="d-inline-block p-1 bg-black bg-opacity-40 rounded-4 border border-secondary-subtle mb-3 shadow-sm">
         <img src="css/IMG_4026.jpg" alt="JUPEM Johor Workbench Icon" width="84" height="84" class="rounded-4 shadow-sm">
       </div>
@@ -1041,26 +1185,29 @@
       <div class="text-start bg-black bg-opacity-40 border border-secondary-subtle rounded-3 p-3 small text-secondary mb-3" style="line-height: 1.5;">
         <div class="mb-2 d-flex align-items-start gap-2">
           <span class="badge text-bg-warning rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 18px; height: 18px;">1</span>
-          <span>Tap the <b>Share Button</b> <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="currentColor" class="bi bi-share text-warning mx-1 align-baseline" viewBox="0 0 16 16"><path d="M13.5 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM11 2.5a2.5 2.5 0 1 1 .603 1.628l-6.718 3.12a2.499 2.499 0 0 1 0 1.504l6.718 3.12a2.5 2.5 0 1 1-.488.876l-6.718-3.12a2.5 2.5 0 1 1 0-3.256l6.718-3.12A2.5 2.5 0 0 1 11 2.5zm-8.5 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm11 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg> in Safari's top toolbar.</span>
+          <span>Tap the <b>Share Button</b> in Safari's top toolbar.</span>
         </div>
         <div class="mb-2 d-flex align-items-start gap-2">
           <span class="badge text-bg-warning rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 18px; height: 18px;">2</span>
-          <span>Scroll down the menu list and select <b>Add to Home Screen</b>.</span>
+          <span>Scroll down and select <b>Add to Home Screen</b>.</span>
         </div>
         <div class="d-flex align-items-start gap-2">
           <span class="badge text-bg-warning rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 18px; height: 18px;">3</span>
-          <span>Confirm by tapping <b>Add</b> at the top-right of the pop-up.</span>
+          <span>Confirm by tapping <b>Add</b> at the top-right.</span>
         </div>
       </div>
       <p class="small text-secondary m-0" style="font-size: 10.5px;">
-        This adds the workbench to your iPad homescreen as an offline-friendly workspace with a full-viewport app experience.
+        Adds the workbench to your iPad homescreen as a full-viewport workspace.
       </p>
     </div>
   </div>
 </div>
 
-<!-- Bootleaf Sidebar & Gateway Controller -->
+<!-- Bootleaf Sidebar & Streamlined Mode Controller -->
 <script>
+  const SMALL_SCREEN_BP = 992;
+  let activePrimaryMode = 'ascii';
+
   function toggleLeftSidebar(forceOpen) {
     const el = document.getElementById('leftSidebar');
     const pill = document.getElementById('showLeftSidebarBtn');
@@ -1068,7 +1215,7 @@
     const isCollapsed = el.classList.contains('collapsed');
     const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCollapsed;
 
-    if (shouldOpen && window.innerWidth < 768) {
+    if (shouldOpen && window.innerWidth < SMALL_SCREEN_BP) {
       toggleRightSidebar(false);
     }
 
@@ -1084,7 +1231,7 @@
     const isCollapsed = el.classList.contains('collapsed');
     const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCollapsed;
 
-    if (shouldOpen && window.innerWidth < 768) {
+    if (shouldOpen && window.innerWidth < SMALL_SCREEN_BP) {
       toggleLeftSidebar(false);
     }
 
@@ -1092,6 +1239,44 @@
     if (pill) pill.style.display = shouldOpen ? 'none' : 'inline-block';
     setTimeout(() => { if (window.map && typeof map.invalidateSize === 'function') map.invalidateSize(true); }, 260);
   }
+
+  function switchPrimaryDataTab() {
+    if (typeof switchTab === 'function') {
+      switchTab(activePrimaryMode === 'crm' ? 'crm_conv' : 'upload');
+    }
+  }
+
+  function applyResponsiveSidebarState() {
+    if (window.innerWidth < SMALL_SCREEN_BP) {
+      toggleLeftSidebar(false);
+      toggleRightSidebar(false);
+    }
+    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    const installItem = document.getElementById('installAppMenuItem');
+    if (isStandalone && installItem) {
+      installItem.style.display = 'none';
+    }
+  }
+
+  function toggleUtilitiesMenu(event) {
+    if (event) event.stopPropagation();
+    const panel = document.getElementById('utilitiesMenuPanel');
+    if (!panel) return;
+    const isOpen = panel.style.display === 'block';
+    panel.style.display = isOpen ? 'none' : 'block';
+  }
+
+  function closeUtilitiesMenu() {
+    const panel = document.getElementById('utilitiesMenuPanel');
+    if (panel) panel.style.display = 'none';
+  }
+
+  document.addEventListener('click', function (e) {
+    const wrap = document.getElementById('utilitiesDropdownWrap');
+    if (wrap && !wrap.contains(e.target)) {
+      closeUtilitiesMenu();
+    }
+  });
 
   function openDataGatewayModal() {
     const m = document.getElementById('dataGatewayModal');
@@ -1104,34 +1289,39 @@
   }
 
   function chooseGatewayMode(mode) {
+    activePrimaryMode = mode || 'ascii';
     closeDataGatewayModal();
     toggleLeftSidebar(true);
+
+    const modeSelect = document.getElementById('sidebarModeSelect');
+    if (modeSelect && modeSelect.value !== activePrimaryMode) {
+      modeSelect.value = activePrimaryMode;
+    }
 
     const asciiWrap = document.getElementById('asciiUploadCardWrap');
     const datWrap = document.getElementById('datBlockCardWrap');
     const crsWrap = document.getElementById('crsDatumCardWrap');
-    const modeLabel = document.getElementById('activeDataModeLabel');
 
     if (typeof selectWorkspaceDataMode === 'function') {
-      selectWorkspaceDataMode(mode);
+      selectWorkspaceDataMode(activePrimaryMode);
     }
 
-    if (mode === 'crm') {
-      if (modeLabel) modeLabel.textContent = 'Mode: CRM.zip → 16-ASCII';
+    if (activePrimaryMode === 'crm') {
       if (typeof switchTab === 'function') switchTab('crm_conv');
-    } else if (mode === 'dat') {
-      if (modeLabel) modeLabel.textContent = 'Mode: Star*Net .DAT (NDCDB)';
+    } else if (activePrimaryMode === 'dat') {
       if (asciiWrap) asciiWrap.style.display = 'none';
       if (datWrap) datWrap.style.display = 'block';
       if (crsWrap) crsWrap.style.display = 'block';
       if (typeof switchTab === 'function') switchTab('upload');
     } else {
-      if (modeLabel) modeLabel.textContent = 'Mode: 16-ASCII (eKadaster)';
       if (asciiWrap) asciiWrap.style.display = 'block';
       if (datWrap) datWrap.style.display = 'block';
       if (crsWrap) crsWrap.style.display = 'block';
       if (typeof switchTab === 'function') switchTab('upload');
     }
+
+    const btn = document.getElementById('tabUploadBtn');
+    if (btn) btn.classList.add('active');
   }
 
   window.closeDevNoticeModal = function () {
@@ -1152,10 +1342,17 @@
     if (m) m.style.display = 'none';
   }
 
-  window.addEventListener('DOMContentLoaded', () => {
-    if (window.innerWidth < 768) {
-      toggleLeftSidebar(false);
-      toggleRightSidebar(false);
+  window.addEventListener('DOMContentLoaded', applyResponsiveSidebarState);
+  window.addEventListener('resize', () => {
+    if (window.innerWidth < SMALL_SCREEN_BP) {
+      const leftOpen = !document.getElementById('leftSidebar')?.classList.contains('collapsed');
+      const rightOpen = !document.getElementById('rightSidebar')?.classList.contains('collapsed');
+      if (leftOpen && rightOpen) {
+        toggleRightSidebar(false);
+      }
+    }
+    if (document.getElementById('printLayoutModal')?.style.display === 'flex' && typeof updatePrintSheetDimensions === 'function') {
+      updatePrintSheetDimensions();
     }
   });
 </script>
@@ -1163,7 +1360,7 @@
 <!-- Bootstrap 5.3 JS Bundle -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 
-<!-- Modular Application Scripts (All 12 Modules in Dependency Order) -->
+<!-- Modular Application Scripts (All 13 Modules in Dependency Order) -->
 <script src="js/state.js"></script>
 <script src="js/crs.js"></script>
 <script src="js/parsers.js"></script>
@@ -1171,6 +1368,7 @@
 <script src="js/map.js"></script>
 <script src="js/cogo.js"></script>
 <script src="js/pa_tiff.js"></script>
+<script src="js/print_layout.js"></script>
 <script src="js/gemini_assistant.js"></script>
 <script src="js/crm_parser.js"></script>
 <script src="js/lsa_solver.js"></script>
