@@ -56,12 +56,12 @@
   <div class="container-fluid p-0 d-flex align-items-center justify-content-between gap-2 flex-nowrap">
     <a class="navbar-brand fw-bold d-flex align-items-center gap-2 m-0 text-truncate" href="#" onclick="event.preventDefault(); zoomExtents();">
       <span>🛰️ JUPEM JOHOR</span>
-      <span class="badge rounded-pill text-bg-info bg-opacity-25 text-info border border-info-subtle d-none d-sm-inline-block" style="font-size: 9.5px;">EQC WORKBENCH</span>
+      <span class="badge rounded-pill text-bg-info bg-opacity-25 text-info border border-info-subtle d-none d-sm-inline-block" style="font-size: 9.5px;">WORKBENCH</span>
     </a>
 
     <div class="d-flex align-items-center gap-1 gap-md-2 flex-nowrap">
-      <button type="button" class="btn btn-sm btn-outline-light py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="toggleLeftSidebar()">
-        🛠️ Tools
+      <button type="button" class="btn btn-sm btn-outline-light py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="toggleLeftSidebar()"> 
+         🛠️ Modules 
       </button>
 
       <!-- Consolidated Utilities Dropdown (Touch-Safe for iPad Safari/PWA) -->
@@ -74,10 +74,14 @@
             <span>📐</span><span>PA Georeferencer</span>
           </button>
           <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); openPrintLayoutModal();">
-            <span>🖨️</span><span>Print Layout Composer</span>
+            <span>🖨️</span><span>Print Layout Editor</span>
+          </button>
+          
+           <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); openPrintLayoutModal();">
+            <span>📑</span><span>Batch B1</span>
           </button>
           <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); openDataGatewayModal();">
-            <span>⇄</span><span>Data Gateway Modal</span>
+            <span>⇄</span><span>Feeling Lost? Click here to get back on track</span>
           </button>
           <hr class="my-1 border-secondary-subtle">
           <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); document.getElementById('devNoticeModal').style.display='flex';">
@@ -85,14 +89,14 @@
           </button>
           <div id="installAppMenuItem">
             <button type="button" class="dropdown-item text-warning py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); showIpadInstallBanner();">
-              <span>📥</span><span>Install to iPad Home</span>
+              <span>📥</span><span>Install Guide</span>
             </button>
           </div>
         </div>
       </div>
 
       <button type="button" class="btn btn-sm btn-outline-info py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="toggleGeminiDrawer()">
-        ✨ Gemini
+        ✨ Gemini 
       </button>
     </div>
   </div>
@@ -1374,6 +1378,7 @@
 <script src="js/lsa_solver.js"></script>
 <script src="js/crm_converter.js"></script>
 <script src="js/main.js"></script>
+<script src="js/b1_generator.js"></script>
 
 <!-- Resilient Map Initialization, File Router & Error Diagnostic Guard -->
 <script>
