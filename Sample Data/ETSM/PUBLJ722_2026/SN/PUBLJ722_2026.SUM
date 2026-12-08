@@ -1,0 +1,21 @@
+                         Adjustment Statistical Summary
+                         ==============================
+
+                        Iterations              =      2
+
+                        Number of Stations      =     32
+
+                        Number of Observations  =    124
+                        Number of Unknowns      =     62
+                        Number of Redundant Obs =     62
+
+            Observation   Count   Sum Squares         Error
+                                    of StdRes        Factor
+            Coordinates       4         0.879         0.663
+              Distances      60         0.507         0.130
+            Az/Bearings      60         2.336         0.279
+
+                  Total     124         3.722         0.245
+
+       Warning: The Chi-Square Test at 5.00% Level Exceeded Lower Bound
+                       Lower/Upper Bounds (0.824/1.175)

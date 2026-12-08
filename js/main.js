@@ -3,9 +3,12 @@
  * Copyright © CPDG Johor
  */
 
-window.onload = function() {
-  setupDragAndDrop();
-  setupKeyboardListeners();
+function bootstrapJupemWorkbench() {
+  if (window._jupemWorkbenchBootstrapped) return;
+  window._jupemWorkbenchBootstrapped = true;
+
+  if (typeof setupDragAndDrop === 'function') setupDragAndDrop();
+  if (typeof setupKeyboardListeners === 'function') setupKeyboardListeners();
   setupResizableSidebar();
   if (typeof syncPlotStyleUI === 'function') syncPlotStyleUI();
 
@@ -13,17 +16,31 @@ window.onload = function() {
   if (crsDropdown) crsDropdown.value = 'johor_gdm2000';
 
   try {
-    initLeafletMap();
+    if (typeof initLeafletMap === 'function') initLeafletMap();
   } catch (err) {
     console.warn("Leaflet init warning:", err);
-    showToast("Map library still loading or offline—data parser ready.", "warning");
+    if (typeof showToast === 'function') {
+      showToast("Map library still loading or offline—data parser ready.", "warning");
+    }
   }
 
   updateLineLogDropdowns();
   updateTable();
   updateStnTable();
-  if (typeof setupPaTiffViewerInteractions === 'function') setupPaTiffViewerInteractions();
-};
+
+  if (typeof setupPaTiffViewerInteractions === 'function') {
+    setupPaTiffViewerInteractions();
+  } else if (typeof initPaTiffViewer === 'function') {
+    initPaTiffViewer();
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootstrapJupemWorkbench);
+} else {
+  bootstrapJupemWorkbench();
+}
+window.addEventListener('load', bootstrapJupemWorkbench);
 
 function selectWorkspaceDataMode(mode) {
   var gateway = document.getElementById('dataModeGateway');
@@ -85,28 +102,35 @@ function resetWorkspaceDataMode() {
 }
 
 function clearAllJobData() {
-  resetJobState();
+  if (typeof resetJobState === 'function') resetJobState();
 
-  document.getElementById('importPasteArea').value = '';
-  document.getElementById('initialStn').value = '';
-  document.getElementById('datumE').value = '';
-  document.getElementById('datumN').value = '';
-  document.getElementById('inspectorToast').style.display = 'none';
+  var pasteArea = document.getElementById('importPasteArea');
+  if (pasteArea) pasteArea.value = '';
+  var initStn = document.getElementById('initialStn');
+  if (initStn) initStn.value = '';
+  var datumE = document.getElementById('datumE');
+  if (datumE) datumE.value = '';
+  var datumN = document.getElementById('datumN');
+  if (datumN) datumN.value = '';
+  var toastEl = document.getElementById('inspectorToast');
+  if (toastEl) toastEl.style.display = 'none';
+
   var summaryEl = document.getElementById('importSummaryBox');
   if (summaryEl) summaryEl.innerText = 'Ready to import 16-ASCII .ZIP, .FBK, .TPS, .COR, .DAT, or .CSV files.';
 
   updateLineLogDropdowns();
   updateTable();
   updateStnTable();
-  renderMapLayers();
+  if (typeof renderMapLayers === 'function') renderMapLayers();
   if (typeof refreshCogoTab === 'function') refreshCogoTab();
-  if (map) map.setView([1.4655, 103.7578], 17);
-  showToast("Cleared all data.", "info");
+  if (typeof map !== 'undefined' && map) map.setView([1.4655, 103.7578], 17);
+  if (typeof showToast === 'function') showToast("Cleared all data.", "info");
 }
 
 function toggleDropdown(e, menuId) {
   if (e) e.stopPropagation();
   var menu = document.getElementById(menuId);
+  if (!menu) return;
   var isOpen = menu.classList.contains('show');
   document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
   if (!isOpen) {
@@ -154,23 +178,31 @@ function switchTab(tab) {
 }
 
 function switchLogSubTab(sub) {
-  document.getElementById('log-subview-lines').style.display = (sub === 'lines') ? 'block' : 'none';
-  document.getElementById('log-subview-stns').style.display = (sub === 'stns') ? 'block' : 'none';
-  document.getElementById('subTabLinesBtn').classList.toggle('active', sub === 'lines');
-  document.getElementById('subTabStnsBtn').classList.toggle('active', sub === 'stns');
+  var linesView = document.getElementById('log-subview-lines');
+  var stnsView = document.getElementById('log-subview-stns');
+  var linesBtn = document.getElementById('subTabLinesBtn');
+  var stnsBtn = document.getElementById('subTabStnsBtn');
+
+  if (linesView) linesView.style.display = (sub === 'lines') ? 'block' : 'none';
+  if (stnsView) stnsView.style.display = (sub === 'stns') ? 'block' : 'none';
+  if (linesBtn) linesBtn.classList.toggle('active', sub === 'lines');
+  if (stnsBtn) stnsBtn.classList.toggle('active', sub === 'stns');
   if (sub === 'lines') updateTable(); else updateStnTable();
 }
 
 function setupResizableSidebar() {
   var sidebar = document.getElementById('controlsSidebar');
   var resizer = document.getElementById('dragResizer');
+  if (!sidebar || !resizer) return;
+
   var isResizing = false;
 
-  resizer.addEventListener('mousedown', function() {
+  resizer.addEventListener('mousedown', function(e) {
     isResizing = true;
     resizer.classList.add('resizing');
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
+    e.preventDefault();
   });
 
   window.addEventListener('mousemove', function(e) {
@@ -178,7 +210,7 @@ function setupResizableSidebar() {
     if (e.clientX >= 280 && e.clientX <= 600) {
       sidebar.style.width = e.clientX + 'px';
       sidebar.style.minWidth = e.clientX + 'px';
-      if (map) map.invalidateSize();
+      if (typeof map !== 'undefined' && map) map.invalidateSize();
     }
   });
 
@@ -188,7 +220,7 @@ function setupResizableSidebar() {
       resizer.classList.remove('resizing');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      if (map) map.invalidateSize();
+      if (typeof map !== 'undefined' && map) map.invalidateSize();
     }
   });
 }
@@ -196,7 +228,7 @@ function setupResizableSidebar() {
 function selectLegRecord(index, switchTabFlag) {
   selectedLegIndex = index;
   updateTableHighlight();
-  renderMapLayers();
+  if (typeof renderMapLayers === 'function') renderMapLayers();
 
   if (switchTabFlag) {
     switchTab('logs');
@@ -214,9 +246,10 @@ function clearSelections() {
     highlightedCircuitEdges = new Set();
     highlightedCircuitLabel = '';
   }
-  document.getElementById('inspectorToast').style.display = 'none';
+  var toastEl = document.getElementById('inspectorToast');
+  if (toastEl) toastEl.style.display = 'none';
   updateTableHighlight();
-  renderMapLayers();
+  if (typeof renderMapLayers === 'function') renderMapLayers();
   if (typeof autoRunTraverseAudit === 'function') autoRunTraverseAudit();
 }
 
@@ -241,7 +274,8 @@ function updateTable() {
   var fromFilter = document.getElementById('filterFromStn') ? document.getElementById('filterFromStn').value : '';
   var toFilter = document.getElementById('filterToStn') ? document.getElementById('filterToStn').value : '';
 
-  document.getElementById('lineCountBadge').innerText = legs.length;
+  var badge = document.getElementById('lineCountBadge');
+  if (badge) badge.innerText = legs.length;
 
   var rows = [];
   var maxRender = 500;
@@ -279,7 +313,8 @@ function updateStnTable() {
   if (!tbody) return;
 
   var filter = document.getElementById('stnSearchFilter') ? document.getElementById('stnSearchFilter').value.trim().toLowerCase() : '';
-  document.getElementById('stnCountBadge').innerText = points.length;
+  var badge = document.getElementById('stnCountBadge');
+  if (badge) badge.innerText = points.length;
 
   var datumSet = new Set(datumPoints);
   var rows = [];
@@ -309,7 +344,9 @@ function setupKeyboardListeners() {
   window.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
       clearSelections();
-      if (pickDatumMode) togglePickDatum();
+      if (typeof pickDatumMode !== 'undefined' && pickDatumMode && typeof togglePickDatum === 'function') {
+        togglePickDatum();
+      }
     }
   });
 }
