@@ -204,7 +204,7 @@ window.MarineRtkBkb = (function () {
         const upi = line.slice(0, 16).trim();
         const nums = line.slice(70).trim().split(/\s+/).map(parseFloat).filter(v => !isNaN(v) && v > 0);
         if (upi && nums.length > 0) {
-          sklAreas[upi] = nums[nums.length - 1]; // Calculated area (or approved area)
+          sklAreas[upi] = nums[nums.length - 1];
         }
       });
     }
@@ -364,7 +364,6 @@ window.MarineRtkBkb = (function () {
           const zip = await JSZip.loadAsync(file);
           const entries = Object.keys(zip.files).filter(k => !zip.files[k].dir);
 
-          // Check for Jabatan SKL (.SKB / .SKL / .JOB)
           const skbEntry = entries.find(k => k.toLowerCase().endsWith('.skb'));
           const sklEntry = entries.find(k => k.toLowerCase().endsWith('.skl'));
           const jobEntry = entries.find(k => k.toLowerCase().endsWith('.job'));
@@ -376,7 +375,6 @@ window.MarineRtkBkb = (function () {
             if (jobEntry) jobText = await zip.files[jobEntry].async('string');
           }
 
-          // Check for JTB Precomp (.PUB / .PUL / !FILEINFO.TXT)
           const pubEntries = entries.filter(k => k.toLowerCase().endsWith('.pub'));
           if (pubEntries.length > 0) {
             pubEntries.sort((a, b) => (b.toLowerCase().includes('tols/') ? 1 : 0) - (a.toLowerCase().includes('tols/') ? 1 : 0));
@@ -445,7 +443,6 @@ window.MarineRtkBkb = (function () {
     const snapTol = getSnapTolerance();
     const uniqueCorners = [];
 
-    // Deduplicate shared corners across adjacent subdivided lots (within 5 mm)
     sklLots.forEach(lot => {
       lot.vertices.forEach(v => {
         const existing = uniqueCorners.find(u => Math.hypot(u.e - v.e, u.n - v.n) < 0.005);
@@ -827,40 +824,76 @@ window.MarineRtkBkb = (function () {
       return right ? str.padStart(w, ' ') : str.padEnd(w, ' ');
     };
 
-    const activeStations = new Map();
+    // 1. Build thinned RTK traverse backbone (keeps PRS, all matched BKB/TT tie nodes, and ~20m chord nodes)
+    const usedTieIds = new Set(virtualBkbs.map(b => b.nearestId).filter(id => id && id !== 'NONE'));
     const prsPt = rtkPoints.find(p => p.role === 'PRS') || rtkPoints[0];
+    const trackNodes = rtkPoints.filter(p => p.role === 'TRACK');
+
+    const traverseChain = [];
     if (prsPt) {
-      activeStations.set(prsPt.id, { id: prsPt.id, e: prsPt.e, n: prsPt.n, type: 'CRM', fix: true });
+      traverseChain.push({ id: prsPt.id, e: prsPt.e, n: prsPt.n, type: 'Pkt', fix: true });
     }
-    virtualBkbs.forEach(b => {
-      if (b.nearestId && b.nearestId !== 'NONE' && !activeStations.has(b.nearestId)) {
-        activeStations.set(b.nearestId, {
-          id: b.nearestId, e: b.nearestE, n: b.nearestN, type: 'Pkt', fix: false
-        });
+
+    let lastKept = traverseChain[0] || null;
+    trackNodes.forEach((pt, idx) => {
+      const mustKeep = usedTieIds.has(pt.id) || idx === 0 || idx === trackNodes.length - 1;
+      const distFromLast = lastKept ? Math.hypot(pt.e - lastKept.e, pt.n - lastKept.n) : Infinity;
+      if (mustKeep || distFromLast >= 20.0) {
+        if (!traverseChain.some(t => t.id === pt.id)) {
+          const nodeObj = { id: pt.id, e: pt.e, n: pt.n, type: 'Pkt', fix: false };
+          traverseChain.push(nodeObj);
+          lastKept = nodeObj;
+        }
       }
+    });
+
+    // Close traverse loop back to PRS
+    if (prsPt && traverseChain.length >= 3) {
+      traverseChain.push({ id: prsPt.id, e: prsPt.e, n: prsPt.n, type: 'Pkt', fix: true });
+    }
+
+    // 2. Collect all active stations (Traverse backbone + Virtual/Physical SKL corners)
+    const activeStations = new Map();
+    traverseChain.forEach(st => {
+      if (!activeStations.has(st.id)) {
+        activeStations.set(st.id, st);
+      }
+    });
+    virtualBkbs.forEach(b => {
       activeStations.set(b.id, {
         id: b.id, e: b.e, n: b.n, type: b.markType, fix: false
       });
     });
 
-    // .COR & .COO (Northing first, Easting second per JUPEM 16-ASCII spec)
+    // 3. .COR & .COO (Easting first, Northing second — matching js/parsers.js columns 60-72 & 72-84)
     const corLines = [];
     const cooLines = [];
     activeStations.forEach(st => {
       const fixFlag = st.fix ? '!' : ' ';
-      corLines.push(`${pad(jobNo, 20)}${pad(st.id, 10)}${pad(st.type, 20)}${pad(st.n.toFixed(3), 12)}${pad(st.e.toFixed(3), 12)}4         ${fixFlag}`);
-      cooLines.push(`${pad(jobNo, 20)}${pad(st.id, 10)}${pad(st.type, 20)}${pad(st.n.toFixed(3), 12)}${pad(st.e.toFixed(3), 12)}4         ${fixFlag}`);
+      corLines.push(`${pad(jobNo, 30)}${pad(st.id, 10)}${pad(st.type, 20)}${pad(st.e.toFixed(3), 12)}${pad(st.n.toFixed(3), 12)}4         ${fixFlag}`);
+      cooLines.push(`${pad(jobNo, 30)}${pad(st.id, 10)}${pad(st.type, 20)}${pad(st.e.toFixed(3), 12)}${pad(st.n.toFixed(3), 12)}4         ${fixFlag}`);
     });
 
-    // .FBK (Code 11 datum orientation, Code 24 for TT / Code 12 for BKB ties, Code 16 lot perimeter)
+    // 4. .FBK (Code 11 orientation, Code 12 traverse Pkt->Pkt legs, Code 24/12 ties, Code 16 lot perimeter)
     const fbkLines = [];
-    const stList = Array.from(activeStations.values());
-    if (stList.length >= 2) {
-      const inv0 = inverseGrid(stList[0].e, stList[0].n, stList[1].e, stList[1].n);
+    if (traverseChain.length >= 2) {
+      const inv0 = inverseGrid(traverseChain[0].e, traverseChain[0].n, traverseChain[1].e, traverseChain[1].n);
       fbkLines.push(
-        `${pad(jobNo, 60)}${pad(stList[0].id, 10)}${pad(stList[0].type, 20)}${pad(stList[1].id, 10)}${pad(stList[1].type, 20)}` +
+        `${pad(jobNo, 60)}${pad(traverseChain[0].id, 10)}${pad('Pkt', 20)}${pad(traverseChain[1].id, 10)}${pad('Pkt', 20)}` +
         `0.0000  0.0000  ${pad(inv0.dms, 8)}${pad(inv0.dms, 8)}${pad(inv0.dms, 8)}90.0000 270.0000` +
         `${pad(inv0.dist.toFixed(3), 10)}${pad(inv0.dist.toFixed(3), 10)}${pad(inv0.dist.toFixed(3), 10)}2026120809000011`
+      );
+    }
+
+    // Write Traverse Legs (Pkt -> Pkt, Code 12) so Workbench plots the cyan Terabas circuit
+    for (let i = 0; i < traverseChain.length - 1; i++) {
+      const t1 = traverseChain[i];
+      const t2 = traverseChain[i + 1];
+      const invT = inverseGrid(t1.e, t1.n, t2.e, t2.n);
+      fbkLines.push(
+        `${pad(jobNo, 60)}${pad(t1.id, 10)}${pad('Pkt', 20)}${pad(t2.id, 10)}${pad('Pkt', 20)}` +
+        `0.0000  0.0000  ${pad(invT.dms, 8)}${pad(invT.dms, 8)}${pad(invT.dms, 8)}90.0000 270.0000` +
+        `${pad(invT.dist.toFixed(3), 10)}${pad(invT.dist.toFixed(3), 10)}${pad(invT.dist.toFixed(3), 10)}2026120809050012`
       );
     }
 
@@ -869,20 +902,24 @@ window.MarineRtkBkb = (function () {
       if (bkb.nearestId && bkb.nearestId !== 'NONE') {
         const obsCode = bkb.markType === 'TT' ? '24' : '12';
         fbkLines.push(
-          `${pad(jobNo, 20)}${pad(prsPt ? prsPt.id : bkb.nearestId, 10)}${pad('CRM', 20)}${pad(bkb.nearestId, 10)}${pad('Pkt', 20)}` +
-          `${pad(bkb.id, 10)}${pad(bkb.markType, 20)}0.0000  0.0000  ${pad(bkb.bearingDms, 8)}${pad(bkb.bearingDms, 8)}${pad(bkb.bearingDms, 8)}` +
-          `90.0000 270.0000${pad(bkb.distM.toFixed(3), 10)}${pad(bkb.distM.toFixed(3), 10)}${pad(bkb.distM.toFixed(3), 10)}20261208091500${obsCode}`
+          `${pad(jobNo, 60)}${pad(bkb.nearestId, 10)}${pad('Pkt', 20)}${pad(bkb.id, 10)}${pad(bkb.markType, 20)}` +
+          `0.0000  0.0000  ${pad(bkb.bearingDms, 8)}${pad(bkb.bearingDms, 8)}${pad(bkb.bearingDms, 8)}90.0000 270.0000` +
+          `${pad(bkb.distM.toFixed(3), 10)}${pad(bkb.distM.toFixed(3), 10)}${pad(bkb.distM.toFixed(3), 10)}20261208091500${obsCode}`
         );
       }
     });
 
+    // 5. .TPS (T,1 Traverse Circuit + L Lot Blocks + K Control Block in Easting, Northing)
     const bdyLines = [];
     const tpsLines = [];
     const lotLines = [];
     let totalAreaM2 = 0;
 
+    if (traverseChain.length >= 2) {
+      tpsLines.push('T,1', traverseChain.map(t => t.id).join(','), 'END');
+    }
+
     if (sklLots.length > 0) {
-      // Preserve exact per-lot perimeter loops from SKL, mapping each vertex to its classified TT/BKB station ID
       sklLots.forEach(lot => {
         const lotCorners = lot.vertices.map(v => {
           return virtualBkbs.find(b => Math.hypot(b.e - v.e, b.n - v.n) < 0.005) || {
@@ -911,8 +948,8 @@ window.MarineRtkBkb = (function () {
           );
 
           bdyLines.push(
-            `${pad(upi, 16)}${pad(a.markType, 13)}${pad(a.id, 10)}${pad(a.n.toFixed(3), 12)}${pad(a.e.toFixed(3), 12)}` +
-            `P${pad(inv.dms, 10)}${pad(inv.dist.toFixed(3), 10)}M  ${pad(b.markType, 13)}${pad(b.id, 10)}${pad(b.n.toFixed(3), 12)}${pad(b.e.toFixed(3), 12)}P11 0             0`
+            `${pad(upi, 16)}${pad(a.markType, 13)}${pad(a.id, 10)}${pad(a.e.toFixed(3), 12)}${pad(a.n.toFixed(3), 12)}` +
+            `P${pad(inv.dms, 10)}${pad(inv.dist.toFixed(3), 10)}M  ${pad(b.markType, 13)}${pad(b.id, 10)}${pad(b.e.toFixed(3), 12)}${pad(b.n.toFixed(3), 12)}P11 0             0`
           );
         }
         lotLoopIds.push(lotCorners[0].id);
@@ -923,10 +960,9 @@ window.MarineRtkBkb = (function () {
         const cy = lotCorners.reduce((s, p) => s + p.n, 0) / lotCorners.length;
 
         tpsLines.push(`L,${lot.lotNo},${negeri},${daerah},${mukim},${seksyen},${areaM2.toFixed(3)}`, lotLoopIds.join(','), 'END');
-        lotLines.push(`${pad(upi, 16)}${pad(cy.toFixed(3), 12)}${pad(cx.toFixed(3), 12)}${pad(areaM2.toFixed(3), 16)}M`);
+        lotLines.push(`${pad(upi, 16)}${pad(cx.toFixed(3), 12)}${pad(cy.toFixed(3), 12)}${pad(areaM2.toFixed(3), 16)}M`);
       });
     } else {
-      // Single manually-placed lot loop
       const lotLoopIds = [];
       for (let i = 0; i < virtualBkbs.length; i++) {
         const a = virtualBkbs[i];
@@ -941,8 +977,8 @@ window.MarineRtkBkb = (function () {
         );
 
         bdyLines.push(
-          `${pad(defaultUpi, 16)}${pad(a.markType, 13)}${pad(a.id, 10)}${pad(a.n.toFixed(3), 12)}${pad(a.e.toFixed(3), 12)}` +
-          `P${pad(inv.dms, 10)}${pad(inv.dist.toFixed(3), 10)}M  ${pad(b.markType, 13)}${pad(b.id, 10)}${pad(b.n.toFixed(3), 12)}${pad(b.e.toFixed(3), 12)}P11 0             0`
+          `${pad(defaultUpi, 16)}${pad(a.markType, 13)}${pad(a.id, 10)}${pad(a.e.toFixed(3), 12)}${pad(a.n.toFixed(3), 12)}` +
+          `P${pad(inv.dms, 10)}${pad(inv.dist.toFixed(3), 10)}M  ${pad(b.markType, 13)}${pad(b.id, 10)}${pad(b.e.toFixed(3), 12)}${pad(b.n.toFixed(3), 12)}P11 0             0`
         );
       }
       lotLoopIds.push(virtualBkbs[0].id);
@@ -950,19 +986,27 @@ window.MarineRtkBkb = (function () {
       const cx = virtualBkbs.reduce((s, p) => s + p.e, 0) / virtualBkbs.length;
       const cy = virtualBkbs.reduce((s, p) => s + p.n, 0) / virtualBkbs.length;
       tpsLines.push(`L,${defaultLotNo},01,02,03,000,${totalAreaM2.toFixed(3)}`, lotLoopIds.join(','), 'END');
-      lotLines.push(`${pad(defaultUpi, 16)}${pad(cy.toFixed(3), 12)}${pad(cx.toFixed(3), 12)}${pad(totalAreaM2.toFixed(3), 16)}M`);
+      lotLines.push(`${pad(defaultUpi, 16)}${pad(cx.toFixed(3), 12)}${pad(cy.toFixed(3), 12)}${pad(totalAreaM2.toFixed(3), 16)}M`);
     }
 
     if (prsPt) {
-      tpsLines.push(`K,${prsPt.id},P`, `${prsPt.e.toFixed(3)},${prsPt.n.toFixed(3)},CRM,,,M`, 'END');
+      tpsLines.push(`K,${prsPt.id},P`, `${prsPt.e.toFixed(3)},${prsPt.n.toFixed(3)},Pkt,,,M`, 'END');
     }
 
-    // Star*Net .DAT (Northing Easting order per JUPEM Star*Net convention)
+    // 6. Star*Net .DAT (Easting Northing order matching js/parsers.js loadStarNetBlockFile)
     const datLines = [`# Generated by JUPEM Johor Workbench — Marine RTK (2m) + SKL Auto-Tie`];
     activeStations.forEach(st => {
       const fixTokens = st.fix ? '! !' : '';
-      datLines.push(`C ${pad(st.id, 14)} ${st.n.toFixed(3)} ${st.e.toFixed(3)} ${fixTokens} #${st.type}`);
+      datLines.push(`C ${pad(st.id, 18)} ${st.e.toFixed(3)} ${st.n.toFixed(3)} ${fixTokens} #${st.type}`);
     });
+    for (let i = 0; i < traverseChain.length - 1; i++) {
+      const t1 = traverseChain[i];
+      const t2 = traverseChain[i + 1];
+      const invT = inverseGrid(t1.e, t1.n, t2.e, t2.n);
+      const bgDash = invT.dms.replace('.', '-').replace(/(\d{2})(\d{2})$/, '$1-$2');
+      datLines.push(`B ${t1.id}-${t2.id} ${bgDash} 10 #Pkt`);
+      datLines.push(`D ${t1.id}-${t2.id} ${invT.dist.toFixed(3)} 0.010`);
+    }
     virtualBkbs.forEach(bkb => {
       if (bkb.nearestId && bkb.nearestId !== 'NONE') {
         const bgDash = bkb.bearingDms.replace('.', '-').replace(/(\d{2})(\d{2})$/, '$1-$2');
@@ -1013,7 +1057,6 @@ window.MarineRtkBkb = (function () {
       listEl.innerHTML = virtualBkbs.map((b, idx) => {
         const isTT = b.markType === 'TT';
         const badgeColor = isTT ? '#f59e0b' : '#22c55e';
-        const badgeText = isTT ? 'TT (Code 24)' : 'BKB (Physical)';
         return `
         <div style="background:#151924;border:1px solid #2a3142;border-radius:6px;padding:7px 9px;margin-bottom:6px;font-size:11px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
