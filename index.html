@@ -227,49 +227,58 @@
     </div>
 
     <!-- =================================================================
-         VIEW 1M: MARINE RTK TRAVERSE + PRECOMP BKB AUTO-TIE
+         VIEW 1M: MARINE RTK TRAVERSE (2m) + PRECOMP SKL (.PUB) AUTO-TIE
          ================================================================= -->
     <div id="tab-marine_rtk" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
-      <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">1. Upload 2-Min RTK Traverse CSV</span>
-        <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 10.5px;" onclick="togglePaTiffDrawer(true)">📐 Georef Precomp</button>
-      </div>
-
-      <div class="drop-zone rounded-3 p-3 text-center mb-3" onclick="document.getElementById('marineCsvInput').click()">
-        <div class="drop-zone-title fw-bold">⚓ Drop RTK Traverse CSV / TXT</div>
-        <div class="drop-zone-desc small">Format: Station_ID, Easting_X, Northing_Y (Johor Cassini GDM2000)</div>
+      <div class="text-uppercase fw-bold text-info mb-2" style="font-size: 11px; letter-spacing: 0.5px;">1. Upload 2-Meter RTK Traverse CSV</div>
+      <div class="drop-zone rounded-3 p-2 text-center mb-3" onclick="document.getElementById('marineCsvInput').click()">
+        <div class="drop-zone-title fw-bold" style="font-size: 12px;">⚓ Drop RTK Traverse CSV (2m Log)</div>
+        <div class="drop-zone-desc small" style="font-size: 10.5px;">Station_ID, Easting_X, Northing_Y (Johor Cassini GDM2000)</div>
         <input type="file" id="marineCsvInput" accept=".csv,.txt" class="d-none" onchange="MarineRtkBkb.handleCsvUpload(event)">
       </div>
 
-      <div class="text-uppercase fw-bold text-info mb-2" style="font-size: 11px; letter-spacing: 0.5px;">2. Place Marine Boundary Corners</div>
+      <div class="text-uppercase fw-bold text-info mb-2" style="font-size: 11px; letter-spacing: 0.5px;">2. Upload SKL / Precomp (SKL.zip or PRECOMPASCII.zip)</div>
+      <div class="drop-zone rounded-3 p-2 text-center mb-2" style="border-color: #e879f9;" onclick="document.getElementById('marinePrecompInput').click()">
+        <div class="drop-zone-title fw-bold" style="font-size: 12px; color: #f0abfc;">📐 Drop SKL.zip (.SKB) or PRECOMPASCII.zip (.PUB)</div>
+        <div class="drop-zone-desc small" style="font-size: 10.5px;">Auto-plots SKL lot &amp; classifies corners into <b>BKB</b> vs <b>TT</b> (Code 24)</div>
+        <input type="file" id="marinePrecompInput" accept=".zip,.skb,.skl,.job,.pub,.pul" multiple class="d-none" onchange="MarineRtkBkb.handlePrecompUpload(event)">
+      </div>
+
       <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
         <div class="card-body p-2">
-          <div class="row g-2 mb-2">
-            <div class="col-5">
-              <select id="marineMarkTypeSel" class="form-select form-select-sm">
-                <option value="BKB" selected>BKB</option>
-                <option value="TSDT">TSDT (Unplanted)</option>
+          <div class="row g-2 align-items-center mb-2">
+            <div class="col-4">
+              <label class="form-label small text-secondary mb-0" style="font-size: 10px;">Snap Tol (m)</label>
+              <input type="number" step="0.5" id="marineSnapTolInput" value="2.5" class="form-control form-control-sm" onchange="MarineRtkBkb.recomputeAllTies()" title="Auto-classification distance from 2m RTK track">
+            </div>
+            <div class="col-4">
+              <label class="form-label small text-secondary mb-0" style="font-size: 10px;">Manual Type</label>
+              <select id="marineManualMarkType" class="form-select form-select-sm fw-bold">
+                <option value="TT" selected>TT</option>
+                <option value="BKB">BKB</option>
               </select>
             </div>
-            <div class="col-7">
-              <button type="button" id="marinePlaceBkbBtn" class="btn btn-sm btn-info w-100 fw-bold text-dark" onclick="MarineRtkBkb.togglePlaceMode()">
-                📍 Click Map to Place Marine BKB
+            <div class="col-4">
+              <label class="form-label small text-secondary mb-0" style="font-size: 10px;">Add Corner</label>
+              <button type="button" id="marinePlaceBkbBtn" class="btn btn-sm btn-outline-info w-100 fw-semibold" style="font-size: 10px;" onclick="MarineRtkBkb.togglePlaceMode()">
+                📍 Click Map
               </button>
             </div>
           </div>
-          <div class="small text-secondary" style="font-size: 10.5px; line-height: 1.35;">
-            Georeference your Precomp plan first, then click each marine corner on the canvas. Markers can be dragged to refine; ties update automatically.
+          <div class="d-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-warning flex-fill py-0" style="font-size: 10px;" onclick="MarineRtkBkb.setAllCornersMarkType('TT')">Set All → TT</button>
+            <button type="button" class="btn btn-sm btn-outline-success flex-fill py-0" style="font-size: 10px;" onclick="MarineRtkBkb.setAllCornersMarkType('BKB')">Set All → BKB</button>
           </div>
         </div>
       </div>
 
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">3. Placed Corners &amp; Auto-Ties</span>
+        <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">3. SKL Corners (Select TT / BKB)</span>
         <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 10.5px;" onclick="MarineRtkBkb.autoOrderClockwise()">↻ Auto-Clockwise</button>
       </div>
       <div id="marineBkbList" class="mb-3" style="max-height: 220px; overflow-y: auto;">
         <div class="text-center text-secondary small py-3 border border-secondary-subtle rounded-2 bg-black bg-opacity-25">
-          No marine BKBs placed yet. Load RTK CSV and click "Click Map to Place Marine BKB".
+          Upload <b>RTK CSV (2m)</b> &amp; <b>SKL.zip (.SKB) / PRECOMPASCII.zip (.PUB)</b> above to auto-classify corners &amp; ties.
         </div>
       </div>
 
@@ -287,7 +296,7 @@
             </div>
           </div>
           <div id="marineAreaBox" class="alert alert-info py-1 px-2 mb-2 fw-bold" style="font-size: 11px;">
-            Marine Lot Area: Need ≥ 3 BKBs (0/3)
+            Awaiting SKL (.SKB/.PUB) or ≥ 3 corners (0/3)
           </div>
           <button type="button" class="btn btn-sm btn-success w-100 fw-bold" onclick="MarineRtkBkb.download16AsciiZip()">📦 Export Marine 16-ASCII .ZIP</button>
           <div id="marineStatusBox" class="small text-secondary mt-2" style="font-size: 10.5px; line-height: 1.4;"></div>
