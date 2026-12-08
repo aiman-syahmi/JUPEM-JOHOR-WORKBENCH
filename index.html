@@ -69,14 +69,17 @@
         <button type="button" id="utilitiesMenuBtn" class="btn btn-sm btn-outline-warning py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="toggleUtilitiesMenu(event)">
           ⚡ Utilities ▾
         </button>
-        <div id="utilitiesMenuPanel" class="bg-dark border border-secondary-subtle rounded-3 shadow-lg py-1" style="display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 215px; z-index: 2800;">
+        <div id="utilitiesMenuPanel" class="bg-dark border border-secondary-subtle rounded-3 shadow-lg py-1" style="display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 230px; z-index: 2800;">
           <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); togglePaTiffDrawer();">
-            <span>📐</span><span>PA Georeferencer</span>
+            <span>📐</span><span>PA / Precomp Georeferencer</span>
+          </button>
+          <button type="button" class="dropdown-item text-info py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); chooseGatewayMode('marine');">
+            <span>⚓</span><span>Marine RTK + Precomp BKB</span>
           </button>
           <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); openPrintLayoutModal();">
             <span>🖨️</span><span>Print Layout Editor</span>
           </button>
-          <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); BatchB1Generator.openBatchB1Modal();">
+          <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); if(typeof BatchB1Generator !== 'undefined' && BatchB1Generator.openModal){ BatchB1Generator.openModal(); } else { openPrintLayoutModal(); }">
             <span>📑</span><span>Batch B1</span>
           </button>
           <button type="button" class="dropdown-item text-light py-2 px-3 d-flex align-items-center gap-2" style="font-size: 12px;" onclick="closeUtilitiesMenu(); openDataGatewayModal();">
@@ -115,6 +118,7 @@
         <select id="sidebarModeSelect" class="form-select form-select-sm bg-dark text-info border-info-subtle fw-bold py-0 px-2" style="font-size: 11px; height: 24px;" onchange="chooseGatewayMode(this.value)">
           <option value="ascii" selected>16-ASCII (eKadaster)</option>
           <option value="crm">CRM.zip → 16-ASCII</option>
+          <option value="marine">⚓ Marine RTK + Precomp BKB</option>
           <option value="dat">Star*Net .DAT (NDCDB)</option>
         </select>
       </div>
@@ -218,6 +222,75 @@
             <button type="button" class="btn btn-sm btn-info fw-bold text-dark" onclick="CrmConverter.sendToWorkbench()">⚡ Send Directly to EQC Workbench</button>
           </div>
           <div id="crmConvStatus" class="small text-secondary mt-2" style="font-size: 10.5px; line-height: 1.4;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================
+         VIEW 1M: MARINE RTK TRAVERSE + PRECOMP BKB AUTO-TIE
+         ================================================================= -->
+    <div id="tab-marine_rtk" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">1. Upload 2-Min RTK Traverse CSV</span>
+        <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 10.5px;" onclick="togglePaTiffDrawer(true)">📐 Georef Precomp</button>
+      </div>
+
+      <div class="drop-zone rounded-3 p-3 text-center mb-3" onclick="document.getElementById('marineCsvInput').click()">
+        <div class="drop-zone-title fw-bold">⚓ Drop RTK Traverse CSV / TXT</div>
+        <div class="drop-zone-desc small">Format: Station_ID, Easting_X, Northing_Y (Johor Cassini GDM2000)</div>
+        <input type="file" id="marineCsvInput" accept=".csv,.txt" class="d-none" onchange="MarineRtkBkb.handleCsvUpload(event)">
+      </div>
+
+      <div class="text-uppercase fw-bold text-info mb-2" style="font-size: 11px; letter-spacing: 0.5px;">2. Place Marine Boundary Corners</div>
+      <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
+        <div class="card-body p-2">
+          <div class="row g-2 mb-2">
+            <div class="col-5">
+              <select id="marineMarkTypeSel" class="form-select form-select-sm">
+                <option value="BKB" selected>BKB</option>
+                <option value="TSDT">TSDT (Unplanted)</option>
+              </select>
+            </div>
+            <div class="col-7">
+              <button type="button" id="marinePlaceBkbBtn" class="btn btn-sm btn-info w-100 fw-bold text-dark" onclick="MarineRtkBkb.togglePlaceMode()">
+                📍 Click Map to Place Marine BKB
+              </button>
+            </div>
+          </div>
+          <div class="small text-secondary" style="font-size: 10.5px; line-height: 1.35;">
+            Georeference your Precomp plan first, then click each marine corner on the canvas. Markers can be dragged to refine; ties update automatically.
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="text-uppercase fw-bold text-info" style="font-size: 11px; letter-spacing: 0.5px;">3. Placed Corners &amp; Auto-Ties</span>
+        <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 10.5px;" onclick="MarineRtkBkb.autoOrderClockwise()">↻ Auto-Clockwise</button>
+      </div>
+      <div id="marineBkbList" class="mb-3" style="max-height: 220px; overflow-y: auto;">
+        <div class="text-center text-secondary small py-3 border border-secondary-subtle rounded-2 bg-black bg-opacity-25">
+          No marine BKBs placed yet. Load RTK CSV and click "Click Map to Place Marine BKB".
+        </div>
+      </div>
+
+      <div class="text-uppercase fw-bold text-info mb-2" style="font-size: 11px; letter-spacing: 0.5px;">4. Export Marine 16-ASCII Package</div>
+      <div class="card bg-body-tertiary border-secondary-subtle shadow-sm">
+        <div class="card-body p-2">
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">Fail Kerja (Job No)</label>
+              <input type="text" class="form-control form-control-sm" id="marineJobNo" value="PUBLJ910_2026" placeholder="Fail Kerja">
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-secondary mb-1" style="font-size: 10.5px;">No. Lot / PT</label>
+              <input type="text" class="form-control form-control-sm" id="marineLotNo" value="60001" placeholder="No. Lot / PT">
+            </div>
+          </div>
+          <div id="marineAreaBox" class="alert alert-info py-1 px-2 mb-2 fw-bold" style="font-size: 11px;">
+            Marine Lot Area: Need ≥ 3 BKBs (0/3)
+          </div>
+          <button type="button" class="btn btn-sm btn-success w-100 fw-bold" onclick="MarineRtkBkb.download16AsciiZip()">📦 Export Marine 16-ASCII .ZIP</button>
+          <div id="marineStatusBox" class="small text-secondary mt-2" style="font-size: 10.5px; line-height: 1.4;"></div>
         </div>
       </div>
     </div>
@@ -370,9 +443,9 @@
       </div>
     </div>
 
-    <!-- =================================================================
+    <!-- ===================================================================
          TAB 2: PARSED LINES & STATIONS VERIFICATION LOG
-         ================================================================= -->
+         =================================================================== -->
     <div id="tab-logs" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
       <div class="btn-group btn-group-sm w-100 mb-2" role="group">
         <button type="button" class="sub-tab-btn btn btn-outline-info active" id="subTabLinesBtn" onclick="switchLogSubTab('lines')">
@@ -443,9 +516,9 @@
       </div>
     </div>
 
-    <!-- =================================================================
+    <!-- ===================================================================
          TAB 3: AUTOMATED COGO & EQC AUDIT
-         ================================================================= -->
+         =================================================================== -->
     <div id="tab-cogo" class="tab-content p-3 overflow-y-auto flex-grow-1" style="display: none;">
       <div class="text-uppercase fw-bold text-info mb-1" style="font-size: 11px; letter-spacing: 0.5px;">3A. Auto Lot Boundary Inverse &amp; Residuals</div>
       <div class="card bg-body-tertiary border-secondary-subtle mb-3 shadow-sm">
@@ -565,12 +638,12 @@
       <button type="button" id="toastDatumBtn" class="btn btn-sm btn-warning w-100 fw-bold text-dark">Set as Datum Fix</button>
     </div>
 
-    <!-- Floating Pelan Akui Georeferencer (.TIFF / .PDF) Drawer with Manual Cassini / WGS84 GCPs -->
+    <!-- Floating Pelan Akui / Precomp Georeferencer (.TIFF / .PDF) Drawer with Manual Cassini / WGS84 GCPs -->
     <div id="paTiffDrawer" class="floating-tool-drawer" style="display: none; top: 52px; right: 14px; width: 410px; max-width: 94vw; height: 590px; max-height: 88vh;">
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #262936; background: #141824; border-radius: 8px 8px 0 0;">
-        <span style="font-weight: 800; font-size: 12px; color: #ffea00;">📐 PELAN AKUI GEOREFERENCER</span>
+        <span style="font-weight: 800; font-size: 12px; color: #ffea00;">📐 PELAN AKUI / PRECOMP GEOREFERENCER</span>
         <div style="display: flex; gap: 5px;">
-          <button type="button" class="icon-btn" onclick="document.getElementById('paTiffFileInput').click()" title="Add one or more PA .TIFF / .PDF files">➕ Add PA(s)</button>
+          <button type="button" class="icon-btn" onclick="document.getElementById('paTiffFileInput').click()" title="Add one or more PA / Precomp .TIFF / .PDF files">➕ Add Plan(s)</button>
           <button type="button" class="icon-btn" onclick="togglePaTiffDrawer(false)">✕</button>
         </div>
         <input type="file" id="paTiffFileInput" accept=".tif,.tiff,.pdf,.png,.jpg,.jpeg" multiple class="d-none" onchange="handlePaTiffFileSelect(event)">
@@ -578,19 +651,19 @@
 
       <div style="display: flex; gap: 5px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #222634; background: #10131c;">
         <select id="paPlanSelector" onchange="selectActivePaPlan(this.value)" class="form-select form-select-sm" style="font-size: 11px;">
-          <option value="">-- No PA Plans Loaded --</option>
+          <option value="">-- No Plans Loaded --</option>
         </select>
-        <button type="button" class="icon-btn" style="color: #ff5566; border-color: #ff5566;" onclick="removeActivePaPlan()" title="Remove selected PA plan">🗑️</button>
+        <button type="button" class="icon-btn" style="color: #ff5566; border-color: #ff5566;" onclick="removeActivePaPlan()" title="Remove selected plan">🗑️</button>
       </div>
 
       <div id="paTiffStatus" style="font-size: 10.5px; color: #b5b8c5; padding: 5px 12px; border-bottom: 1px solid #222634;">
-        Click <b>➕ Add PA(s)</b> to load signed Pelan Akui (.TIFF / .PDF).
+        Click <b>➕ Add Plan(s)</b> to load signed Pelan Akui or Precomp Plan (.TIFF / .PDF).
       </div>
 
       <div id="paTiffViewport" style="position: relative; flex: 1; overflow: hidden; background: #0a0c12; cursor: grab;">
         <div id="paTiffEmptyState" onclick="document.getElementById('paTiffFileInput').click()" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #8a8d9b; font-size: 12px; cursor: pointer; text-align: center; padding: 20px;">
           <div style="font-size: 26px; margin-bottom: 6px;">🗺️</div>
-          <div>Click <b>➕ Add PA(s)</b> to load Pelan Akui plans</div>
+          <div>Click <b>➕ Add Plan(s)</b> to load Pelan Akui or Precomp plans</div>
           <div style="font-size: 10px; margin-top: 4px; opacity: 0.75;">Pick 2 pins on image, then click map OR enter Cassini / WGS84 GCPs below</div>
         </div>
         <div id="paTiffStage" style="position: absolute; top: 0; left: 0; transform-origin: 0 0;">
@@ -605,7 +678,7 @@
           <button type="button" class="icon-btn" onclick="zoomPaTiffViewer(1.25)">+</button>
           <button type="button" class="icon-btn" onclick="zoomPaTiffViewer(0.8)">−</button>
           <button type="button" class="icon-btn" onclick="fitPaTiffInViewer()">Fit</button>
-          <button type="button" id="paCalibrateBtn" class="icon-btn" style="flex: 1; border-color: #00f2ff; color: #00f2ff;" onclick="startPaTiffCalibration()">📍 Snap PA to Map (2-Point)</button>
+          <button type="button" id="paCalibrateBtn" class="icon-btn" style="flex: 1; border-color: #00f2ff; color: #00f2ff;" onclick="startPaTiffCalibration()">📍 Snap Plan to Map (2-Point)</button>
           <button type="button" id="paUndoCalBtn" class="icon-btn" style="display: none; border-color: #ffea00; color: #ffea00;" onclick="undoPaTiffCalibrationStep()" title="Undo last picked point">↩ Undo</button>
         </div>
 
@@ -636,8 +709,8 @@
             <input type="checkbox" id="paOverlayVisibleToggle" checked onchange="toggleActivePaOverlay(this.checked)"> Show
           </label>
           <select id="paDrawOrderSelect" onchange="setPaOverlayDrawOrder(this.value)" class="form-select form-select-sm" style="font-size: 10.5px; width: 148px;">
-            <option value="below" selected>Layer: PA Below Survey</option>
-            <option value="above">Layer: PA Above Survey</option>
+            <option value="below" selected>Layer: Plan Below Survey</option>
+            <option value="above">Layer: Plan Above Survey</option>
             <option value="multiply">Layer: Above (Transparent Ink)</option>
           </select>
           <div style="display: flex; align-items: center; gap: 3px;">
@@ -1070,9 +1143,19 @@
         </div>
       </button>
 
+      <button type="button" class="btn btn-outline-light text-start p-3 rounded-3 border-secondary-subtle bg-body-tertiary shadow-sm" onclick="chooseGatewayMode('marine')" style="border-left: 4px solid #10b981 !important;">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="fw-bold text-success" style="font-size: 13px;">3. ⚓ Marine RTK + Precomp BKB</span>
+          <span class="badge text-bg-secondary" style="font-size: 9.5px;">RTK .CSV</span>
+        </div>
+        <div class="text-secondary small mt-1" style="font-size: 11px;">
+          Plot 2-min RTK traverse, georef Precomp plan, drop marine BKBs &amp; auto-tie to nearest track
+        </div>
+      </button>
+
       <button type="button" class="btn btn-outline-light text-start p-3 rounded-3 border-secondary-subtle bg-body-tertiary shadow-sm" onclick="chooseGatewayMode('dat')" style="border-left: 4px solid #f59e0b !important;">
         <div class="d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-warning" style="font-size: 13px;">3. 🧱 Star*Net .DAT File (NDCDB)</span>
+          <span class="fw-bold text-warning" style="font-size: 13px;">4. 🧱 Star*Net .DAT File (NDCDB)</span>
           <span class="badge text-bg-secondary" style="font-size: 9.5px;">Block .DAT</span>
         </div>
         <div class="text-secondary small mt-1" style="font-size: 11px;">
@@ -1244,8 +1327,12 @@
   }
 
   function switchPrimaryDataTab() {
-    if (typeof switchTab === 'function') {
-      switchTab(activePrimaryMode === 'crm' ? 'crm_conv' : 'upload');
+    if (activePrimaryMode === 'crm') {
+      if (typeof switchTab === 'function') switchTab('crm_conv');
+    } else if (activePrimaryMode === 'marine') {
+      if (typeof switchTab === 'function') switchTab('marine_rtk');
+    } else {
+      if (typeof switchTab === 'function') switchTab('upload');
     }
   }
 
@@ -1306,11 +1393,17 @@
     const crsWrap = document.getElementById('crsDatumCardWrap');
 
     if (typeof selectWorkspaceDataMode === 'function') {
-      selectWorkspaceDataMode(activePrimaryMode);
+      selectWorkspaceDataMode(activePrimaryMode === 'marine' ? 'ascii' : activePrimaryMode);
     }
 
     if (activePrimaryMode === 'crm') {
       if (typeof switchTab === 'function') switchTab('crm_conv');
+    } else if (activePrimaryMode === 'marine') {
+      if (typeof switchTab === 'function') switchTab('marine_rtk');
+      // Explicitly ensure #tab-marine_rtk is visible even if switchTab only knows legacy tab IDs
+      document.querySelectorAll('#leftSidebar .tab-content').forEach(el => {
+        el.style.display = (el.id === 'tab-marine_rtk') ? 'block' : 'none';
+      });
     } else if (activePrimaryMode === 'dat') {
       if (asciiWrap) asciiWrap.style.display = 'none';
       if (datWrap) datWrap.style.display = 'block';
@@ -1323,6 +1416,7 @@
       if (typeof switchTab === 'function') switchTab('upload');
     }
 
+    document.querySelectorAll('#leftSidebar .tab-btn').forEach(b => b.classList.remove('active'));
     const btn = document.getElementById('tabUploadBtn');
     if (btn) btn.classList.add('active');
   }
@@ -1363,7 +1457,7 @@
 <!-- Bootstrap 5.3 JS Bundle -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 
-<!-- Modular Application Scripts (All 13 Modules in Dependency Order) -->
+<!-- Modular Application Scripts (All 15 Modules in Dependency Order) -->
 <script src="js/state.js"></script>
 <script src="js/crs.js"></script>
 <script src="js/parsers.js"></script>
@@ -1376,6 +1470,7 @@
 <script src="js/crm_parser.js"></script>
 <script src="js/lsa_solver.js"></script>
 <script src="js/crm_converter.js"></script>
+<script src="js/marine_rtk_bkb.js"></script>
 <script src="js/main.js"></script>
 <script src="js/b1_generator.js"></script>
 
