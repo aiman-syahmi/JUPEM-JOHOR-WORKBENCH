@@ -1,28 +1,30 @@
 /**
  * ============================================================================
- * JUPEM JOHOR WORKBENCH — MARINE RTK TRAVERSE + PRECOMP BKB AUTO-TIE MODULE
+ * JUPEM JOHOR WORKBENCH — MARINE RTK (2m LOG) + SKL / PRECOMP (.SKB / .PUB) AUTO-TIE
  * ============================================================================
- * Workflow:
- * 1. Parse RTK Traverse CSV (Station_ID, Easting_X, Northing_Y in Johor Cassini GDM2000)
- *    - Auto-classifies PRS* (Datum/CRM), GCP* (Georef Control), and numeric track (1000..N)
- * 2. Georeference Precomp Plan (SKL / Pelan Pra-Hitungan) onto #cadMap via 2+ GCPs
- * 3. Place virtual marine boundary corners (BKB 1, BKB 2, ...) directly on canvas
- * 4. Auto-connect each BKB to nearest RTK traverse station (Code 12 radiation tie)
- *    + generate closed lot circuit (Code 16) and export complete 16-ASCII .ZIP
+ * 2-File Automated Workflow:
+ * 1. RTK Traverse CSV (logged every 2 meters: Station_ID, Easting_X, Northing_Y)
+ *    - Auto-classifies PRS* (Datum/CRM), GCP* (Georef Control), and 2m track nodes (1000..N)
+ * 2. Jabatan SKL.zip (.SKB / .SKL / .JOB) OR JTB PRECOMPASCII.zip (.PUB / .PUL / !FILEINFO.TXT)
+ *    - Extracts exact Johor Cassini (GDM2000) precomp lot polygons, shared party-line vertices & areas
+ *    - Automatically classifies each unique corner:
+ *        * Within snap tolerance of a 2m RTK point -> BKB (Batu Konkrit Baru, Code 12)
+ *        * Unreachable marine/interior corner (no RTK hit) -> TT (Tiada Tanda, Code 24)
+ *    - Automatically ties every TT corner to the nearest 2m RTK traverse vertex
+ *    - Generates complete 16-ASCII .ZIP (.FBK, .COR, .COO, .TPS, .LOT, .BDY, SN/*.DAT)
  * ============================================================================
  */
 window.MarineRtkBkb = (function () {
-  let rtkPoints = [];       // { id, e, n, role: 'PRS'|'GCP'|'TRACK', rawId }
-  let gcpSummary = [];      // Grouped/averaged GCPs for precomp georeferencing
-  let virtualBkbs = [];     // { id, markType: 'BKB'|'TSDT', e, n, nearestId, nearestE, nearestN, bearingDms, distM }
+  let rtkPoints = [];        // { id, e, n, role: 'PRS'|'GCP'|'TRACK' }
+  let gcpSummary = [];       // Grouped/averaged GCPs
+  let sklLots = [];          // [{ upi, lotNo, areaM2, segments: [...], vertices: [...] }]
+  let virtualBkbs = [];      // [{ id, markType: 'TT'|'BKB', e, n, lotNos: [...], upis: [...], nearestId, nearestE, nearestN, bearingDms, distM }]
   let placeModeActive = false;
-  let precompOverlay = null;
-  let precompCorners = null; // [topLeft, topRight, bottomRight, bottomLeft] in [lat, lng]
   let layerGroup = null;
   let mapClickHandler = null;
+  let loadedJobNo = 'PUJ856_2026';
 
   // --- Malaysian State Cassini-Soldner <-> WGS84 Conversion Helpers ---
-  // Directly delegates to js/crs.js (getWGS84Coords & getCrsOrigin) so active CRS selection always matches
   function activeOrigin() {
     if (typeof getCrsOrigin === 'function') {
       return getCrsOrigin();
@@ -123,7 +125,7 @@ window.MarineRtkBkb = (function () {
     return Math.abs(sum) / 2;
   }
 
-  // --- 1. Parse RTK Traverse CSV ---
+  // --- 1. Parse 2-Meter RTK Traverse CSV ---
   function parseRtkCsv(csvText) {
     const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const parsed = [];
@@ -135,14 +137,13 @@ window.MarineRtkBkb = (function () {
       const id = cols[0];
       const e = parseFloat(cols[1]);
       const n = parseFloat(cols[2]);
-      if (isNaN(e) || isNaN(n)) return; // Skip header row if any
+      if (isNaN(e) || isNaN(n)) return;
 
       let role = 'TRACK';
       if (/^PRS/i.test(id) || /^CRM/i.test(id)) {
         role = 'PRS';
       } else if (/^GCP/i.test(id)) {
         role = 'GCP';
-        // Group multi-shot GCPs like GCP 3_1, GCP 3_2, GCP 3_3 -> GCP 3
         const baseGcp = id.replace(/_\d+$/, '').trim();
         if (!gcpBuckets[baseGcp]) gcpBuckets[baseGcp] = [];
         gcpBuckets[baseGcp].push({ id, e, n });
@@ -164,7 +165,11 @@ window.MarineRtkBkb = (function () {
       };
     });
 
-    recomputeAllTies();
+    if (sklLots.length > 0) {
+      classifySklCornersAgainstRtk();
+    } else {
+      recomputeAllTies();
+    }
     renderLayer();
     updateSidebarUI();
     return { total: rtkPoints.length, gcps: gcpSummary };
@@ -176,12 +181,322 @@ window.MarineRtkBkb = (function () {
     const reader = new FileReader();
     reader.onload = function (e) {
       const res = parseRtkCsv(e.target.result);
-      setStatus(`✅ Loaded <b>${file.name}</b>: ${res.total} RTK points (${res.gcps.length} GCP groups).`);
+      const matchedMsg = sklLots.length
+        ? ` Auto-matched against <b>${sklLots.length} SKL lot(s)</b>.`
+        : '';
+      setStatus(`✅ Loaded <b>${file.name}</b>: ${res.total} RTK points (2m log).${matchedMsg}`);
     };
     reader.readAsText(file);
   }
 
-  // --- 2. Nearest RTK Station Finder & Auto-Tie ---
+  // --- 2A. Parse Jabatan SKL (.SKB / .SKL / .JOB) ---
+  function parseJabatanSklContent(skbText, sklText, jobText, fallbackName) {
+    let jobNo = fallbackName || loadedJobNo;
+    if (jobText) {
+      const m = jobText.slice(9, 45).trim();
+      if (m) jobNo = m;
+    }
+
+    // Parse .SKL for approved/calculated areas by UPI
+    const sklAreas = {};
+    if (sklText) {
+      sklText.split(/\r?\n/).filter(Boolean).forEach(line => {
+        const upi = line.slice(0, 16).trim();
+        const nums = line.slice(70).trim().split(/\s+/).map(parseFloat).filter(v => !isNaN(v) && v > 0);
+        if (upi && nums.length > 0) {
+          sklAreas[upi] = nums[nums.length - 1]; // Calculated area (or approved area)
+        }
+      });
+    }
+
+    // Parse .SKB segments:
+    // Cols 0..30: JobNo | 30..46: UPI | 46..66: Mark1 | 66..78: N1 | 78..90: E1 | 90..98: Bg | 98..108: Dist | 110..130: Mark2 | 130..142: N2 | 142..154: E2
+    const lotsMap = new Map();
+    const lines = (skbText || '').split(/\r?\n/).filter(l => l.trim().length >= 145);
+
+    lines.forEach(line => {
+      const lineJob = line.slice(0, 30).trim();
+      if (lineJob) jobNo = lineJob;
+      const upi = line.slice(30, 46).trim() || '0102030000000001';
+      const lotNo = upi.slice(-6).replace(/^0+/, '') || '1';
+      const n1 = parseFloat(line.slice(66, 78).trim());
+      const e1 = parseFloat(line.slice(78, 90).trim());
+      const bg = line.slice(90, 98).trim();
+      const dist = parseFloat(line.slice(98, 108).trim());
+      const n2 = parseFloat(line.slice(130, 142).trim());
+      const e2 = parseFloat(line.slice(142, 154).trim());
+
+      if (isNaN(n1) || isNaN(e1) || isNaN(n2) || isNaN(e2)) return;
+
+      if (!lotsMap.has(upi)) {
+        lotsMap.set(upi, {
+          upi,
+          lotNo,
+          areaM2: sklAreas[upi] || 0,
+          segments: [],
+          vertices: []
+        });
+      }
+      const lotObj = lotsMap.get(upi);
+      lotObj.segments.push({ e1, n1, e2, n2, bg, dist });
+
+      const exists = lotObj.vertices.some(v => Math.hypot(v.e - e1, v.n - n1) < 0.005);
+      if (!exists) {
+        lotObj.vertices.push({ e: e1, n: n1 });
+      }
+    });
+
+    loadedJobNo = jobNo;
+    const jobInp = document.getElementById('marineJobNo');
+    if (jobInp && jobNo) jobInp.value = jobNo;
+
+    sklLots = Array.from(lotsMap.values());
+    sklLots.forEach(lot => {
+      if (!lot.areaM2 && lot.vertices.length >= 3) {
+        lot.areaM2 = computeShoelaceArea(lot.vertices);
+      }
+    });
+
+    if (sklLots.length > 0) {
+      const lotInp = document.getElementById('marineLotNo');
+      if (lotInp) lotInp.value = sklLots.map(l => l.lotNo).join(',');
+      classifySklCornersAgainstRtk();
+    }
+
+    renderLayer();
+    updateSidebarUI();
+    return sklLots;
+  }
+
+  // --- 2B. Parse JTB PRECOMPASCII (.PUB / .PUL / !FILEINFO.TXT) ---
+  function parsePubPulContent(pubText, pulText, fileInfoText, fallbackName) {
+    let jobNo = fallbackName || loadedJobNo;
+    if (fileInfoText) {
+      const m = fileInfoText.match(/NoFailUkur\s*=\s*([^\r\n]+)/i);
+      if (m && m[1]) jobNo = m[1].trim();
+    }
+    loadedJobNo = jobNo;
+    const jobInp = document.getElementById('marineJobNo');
+    if (jobInp && jobNo) jobInp.value = jobNo;
+
+    const pulAreas = {};
+    if (pulText) {
+      pulText.split(/\r?\n/).filter(Boolean).forEach(line => {
+        const upi = line.slice(0, 16).trim();
+        const nums = line.slice(60).trim().split(/\s+/).map(parseFloat).filter(v => !isNaN(v));
+        if (upi && nums.length > 0) {
+          pulAreas[upi] = nums[0];
+        }
+      });
+    }
+
+    const lotsMap = new Map();
+    const lines = (pubText || '').split(/\r?\n/).filter(l => l.trim().length > 80);
+
+    lines.forEach(line => {
+      const upi = line.slice(0, 16).trim() || '0101010000000001';
+      const lotNo = line.slice(24, 32).trim() || upi.slice(-6).replace(/^0+/, '') || '1';
+      const tailTokens = line.slice(115).trim().split(/\s+/);
+      const floats = [];
+      for (const tok of tailTokens) {
+        if (/^-?\d+\.\d+$/.test(tok)) {
+          floats.push(parseFloat(tok));
+        }
+      }
+      if (floats.length < 6) return;
+
+      const n1 = floats[0], e1 = floats[1], bg = floats[2], dist = floats[3];
+      const n2 = floats[4], e2 = floats[5];
+
+      if (!lotsMap.has(upi)) {
+        lotsMap.set(upi, {
+          upi,
+          lotNo,
+          areaM2: pulAreas[upi] || 0,
+          segments: [],
+          vertices: []
+        });
+      }
+      const lotObj = lotsMap.get(upi);
+      lotObj.segments.push({ e1, n1, e2, n2, bg, dist });
+
+      const exists = lotObj.vertices.some(v => Math.hypot(v.e - e1, v.n - n1) < 0.005);
+      if (!exists) {
+        lotObj.vertices.push({ e: e1, n: n1 });
+      }
+    });
+
+    sklLots = Array.from(lotsMap.values());
+    sklLots.forEach(lot => {
+      if (!lot.areaM2 && lot.vertices.length >= 3) {
+        lot.areaM2 = computeShoelaceArea(lot.vertices);
+      }
+    });
+
+    if (sklLots.length > 0) {
+      const lotInp = document.getElementById('marineLotNo');
+      if (lotInp) lotInp.value = sklLots.map(l => l.lotNo).join(',');
+      classifySklCornersAgainstRtk();
+    }
+
+    renderLayer();
+    updateSidebarUI();
+    return sklLots;
+  }
+
+  // --- Unified SKL / Precomp Uploader (Handles Jabatan SKL.zip & JTB PRECOMPASCII.zip) ---
+  async function handlePrecompUpload(event) {
+    const files = event.target.files;
+    if (!files || !files.length) return;
+
+    try {
+      let skbText = '', sklText = '', jobText = '';
+      let pubText = '', pulText = '', fileInfoText = '';
+      let fallbackName = '';
+
+      for (const file of files) {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.zip')) {
+          if (typeof JSZip === 'undefined') {
+            alert('JSZip is required to read SKL / Precomp ZIP archives.');
+            return;
+          }
+          const zip = await JSZip.loadAsync(file);
+          const entries = Object.keys(zip.files).filter(k => !zip.files[k].dir);
+
+          // Check for Jabatan SKL (.SKB / .SKL / .JOB)
+          const skbEntry = entries.find(k => k.toLowerCase().endsWith('.skb'));
+          const sklEntry = entries.find(k => k.toLowerCase().endsWith('.skl'));
+          const jobEntry = entries.find(k => k.toLowerCase().endsWith('.job'));
+
+          if (skbEntry) {
+            skbText = await zip.files[skbEntry].async('string');
+            fallbackName = skbEntry.split('/').pop().replace(/\.skb$/i, '');
+            if (sklEntry) sklText = await zip.files[sklEntry].async('string');
+            if (jobEntry) jobText = await zip.files[jobEntry].async('string');
+          }
+
+          // Check for JTB Precomp (.PUB / .PUL / !FILEINFO.TXT)
+          const pubEntries = entries.filter(k => k.toLowerCase().endsWith('.pub'));
+          if (pubEntries.length > 0) {
+            pubEntries.sort((a, b) => (b.toLowerCase().includes('tols/') ? 1 : 0) - (a.toLowerCase().includes('tols/') ? 1 : 0));
+            pubText = await zip.files[pubEntries[0]].async('string');
+            if (!fallbackName) fallbackName = pubEntries[0].split('/').pop().replace(/\.pub$/i, '');
+          }
+          const pulEntries = entries.filter(k => k.toLowerCase().endsWith('.pul'));
+          if (pulEntries.length > 0) {
+            pulEntries.sort((a, b) => (b.toLowerCase().includes('tols/') ? 1 : 0) - (a.toLowerCase().includes('tols/') ? 1 : 0));
+            pulText = await zip.files[pulEntries[0]].async('string');
+          }
+          const infoEntry = entries.find(k => k.toLowerCase().endsWith('fileinfo.txt'));
+          if (infoEntry) {
+            fileInfoText = await zip.files[infoEntry].async('string');
+          }
+        } else if (lower.endsWith('.skb')) {
+          skbText = await file.text();
+          fallbackName = file.name.replace(/\.skb$/i, '');
+        } else if (lower.endsWith('.skl')) {
+          sklText = await file.text();
+        } else if (lower.endsWith('.job')) {
+          jobText = await file.text();
+        } else if (lower.endsWith('.pub')) {
+          pubText = await file.text();
+          fallbackName = file.name.replace(/\.pub$/i, '');
+        } else if (lower.endsWith('.pul')) {
+          pulText = await file.text();
+        }
+      }
+
+      let lots = [];
+      let sourceKind = '';
+      if (skbText) {
+        lots = parseJabatanSklContent(skbText, sklText, jobText, fallbackName);
+        sourceKind = 'Jabatan SKL (.SKB/.SKL)';
+      } else if (pubText) {
+        lots = parsePubPulContent(pubText, pulText, fileInfoText, fallbackName);
+        sourceKind = 'JTB Precomp (.PUB/.PUL)';
+      } else {
+        setStatus('⚠️ No .SKB (Jabatan SKL) or .PUB (JTB Precomp) file found inside archive.');
+        return;
+      }
+
+      const totalCorners = virtualBkbs.length;
+      const ttCount = virtualBkbs.filter(b => b.markType === 'TT').length;
+      const bkbCount = virtualBkbs.filter(b => b.markType === 'BKB').length;
+      setStatus(
+        `✅ Loaded ${sourceKind} (<b>${loadedJobNo}</b>): <b>${lots.length} lot(s)</b>, <b>${totalCorners} unique corners</b> → ` +
+        `<span style="color:#fbbf24;"><b>${ttCount} TT</b> (Tiada Tanda)</span>, ` +
+        `<span style="color:#4ade80;"><b>${bkbCount} BKB</b></span>.`
+      );
+    } catch (err) {
+      console.error(err);
+      setStatus(`⚠️ Error reading SKL / Precomp file: ${err.message}`);
+    }
+  }
+
+  // --- 3. Deduplicate Shared Party-Line Vertices & Auto-Classify BKB vs TT (Code 24) ---
+  function getSnapTolerance() {
+    const inp = document.getElementById('marineSnapTolInput');
+    const val = inp ? parseFloat(inp.value) : 2.5;
+    return isNaN(val) || val <= 0 ? 2.5 : val;
+  }
+
+  function classifySklCornersAgainstRtk() {
+    const snapTol = getSnapTolerance();
+    const uniqueCorners = [];
+
+    // Deduplicate shared corners across adjacent subdivided lots (within 5 mm)
+    sklLots.forEach(lot => {
+      lot.vertices.forEach(v => {
+        const existing = uniqueCorners.find(u => Math.hypot(u.e - v.e, u.n - v.n) < 0.005);
+        if (existing) {
+          if (!existing.lotNos.includes(lot.lotNo)) existing.lotNos.push(lot.lotNo);
+          if (!existing.upis.includes(lot.upi)) existing.upis.push(lot.upi);
+        } else {
+          uniqueCorners.push({
+            e: v.e,
+            n: v.n,
+            lotNos: [lot.lotNo],
+            upis: [lot.upi]
+          });
+        }
+      });
+    });
+
+    let ttIdx = 1;
+    let bkbIdx = 1;
+
+    virtualBkbs = uniqueCorners.map(u => {
+      const nearest = findNearestRtkPoint(u.e, u.n);
+      let distToRtk = Infinity;
+      let bearingDms = '0.0000';
+      if (nearest) {
+        const inv = inverseGrid(nearest.e, nearest.n, u.e, u.n);
+        distToRtk = inv.dist;
+        bearingDms = inv.dms;
+      }
+
+      const isPhysicallyMarked = (nearest && distToRtk <= snapTol);
+      const markType = isPhysicallyMarked ? 'BKB' : 'TT';
+      const id = isPhysicallyMarked ? `BKB_${bkbIdx++}` : `TT_${ttIdx++}`;
+
+      return {
+        id,
+        markType,
+        e: Number(u.e.toFixed(3)),
+        n: Number(u.n.toFixed(3)),
+        lotNo: u.lotNos.join('/'),
+        lotNos: u.lotNos,
+        upis: u.upis,
+        nearestId: nearest ? nearest.id : 'NONE',
+        nearestE: nearest ? nearest.e : u.e,
+        nearestN: nearest ? nearest.n : u.n,
+        bearingDms,
+        distM: nearest ? Number(distToRtk.toFixed(3)) : 0
+      };
+    });
+  }
+
   function findNearestRtkPoint(e, n) {
     if (!rtkPoints.length) return null;
     let best = null;
@@ -196,9 +511,10 @@ window.MarineRtkBkb = (function () {
     return best;
   }
 
-  function addVirtualBkb(e, n, customId = null, markType = 'BKB') {
-    const nextNum = virtualBkbs.length + 1;
-    const id = customId || `BKB_${nextNum}`;
+  function addVirtualBkb(e, n, customId = null, markType = 'TT') {
+    const prefix = markType === 'BKB' ? 'BKB' : 'TT';
+    const nextNum = virtualBkbs.filter(b => b.markType === markType).length + 1;
+    const id = customId || `${prefix}_${nextNum}`;
     const nearest = findNearestRtkPoint(e, n);
     let tieInfo = {
       nearestId: nearest ? nearest.id : 'NONE',
@@ -213,11 +529,15 @@ window.MarineRtkBkb = (function () {
       tieInfo.distM = Number(inv.dist.toFixed(3));
     }
 
+    const lotVal = (document.getElementById('marineLotNo')?.value || '60001').trim();
     virtualBkbs.push({
       id,
       markType,
       e: Number(e.toFixed(3)),
       n: Number(n.toFixed(3)),
+      lotNo: lotVal,
+      lotNos: [lotVal],
+      upis: [],
       ...tieInfo
     });
 
@@ -225,7 +545,41 @@ window.MarineRtkBkb = (function () {
     updateSidebarUI();
   }
 
+  function setCornerMarkType(index, newType) {
+    const item = virtualBkbs[index];
+    if (!item) return;
+    const targetType = (newType === 'BKB') ? 'BKB' : 'TT';
+    item.markType = targetType;
+    item.id = item.id.replace(/^(TT|BKB)_/, `${targetType}_`);
+    renderLayer(false);
+    updateSidebarUI();
+  }
+
+  function toggleCornerMarkType(index) {
+    const item = virtualBkbs[index];
+    if (!item) return;
+    setCornerMarkType(index, item.markType === 'TT' ? 'BKB' : 'TT');
+  }
+
+  function setAllCornersMarkType(newType) {
+    const targetType = (newType === 'BKB') ? 'BKB' : 'TT';
+    let counter = 1;
+    virtualBkbs.forEach(item => {
+      item.markType = targetType;
+      item.id = `${targetType}_${counter++}`;
+    });
+    renderLayer(false);
+    updateSidebarUI();
+    setStatus(`🔄 Set all ${virtualBkbs.length} corners to <b>${targetType}</b>.`);
+  }
+
   function recomputeAllTies() {
+    if (sklLots.length > 0) {
+      classifySklCornersAgainstRtk();
+      renderLayer(false);
+      updateSidebarUI();
+      return;
+    }
     virtualBkbs.forEach(bkb => {
       const nearest = findNearestRtkPoint(bkb.e, bkb.n);
       if (nearest) {
@@ -241,7 +595,7 @@ window.MarineRtkBkb = (function () {
 
   function removeBkb(index) {
     virtualBkbs.splice(index, 1);
-    renderLayer();
+    renderLayer(false);
     updateSidebarUI();
   }
 
@@ -251,7 +605,7 @@ window.MarineRtkBkb = (function () {
     const tmp = virtualBkbs[index];
     virtualBkbs[index] = virtualBkbs[target];
     virtualBkbs[target] = tmp;
-    renderLayer();
+    renderLayer(false);
     updateSidebarUI();
   }
 
@@ -264,11 +618,11 @@ window.MarineRtkBkb = (function () {
       const angB = Math.atan2(b.e - cx, b.n - cy);
       return angA - angB;
     });
-    renderLayer();
+    renderLayer(false);
     updateSidebarUI();
   }
 
-  // --- 3. Interactive Canvas Placement Mode ---
+  // --- 4. Optional Manual Placement Mode ---
   function togglePlaceMode() {
     const mapInst = window.map || window.cadMap;
     if (!mapInst) return;
@@ -278,21 +632,21 @@ window.MarineRtkBkb = (function () {
     if (placeModeActive) {
       mapInst.getContainer().style.cursor = 'crosshair';
       if (btn) {
-        btn.textContent = '🛑 Stop Placing BKB (Click Map to Drop)';
+        btn.textContent = '🛑 Stop Manual Corner Placement';
         btn.style.background = '#e11d48';
       }
       mapClickHandler = function (ev) {
         const cassini = toCassini(ev.latlng.lat, ev.latlng.lng);
-        const markSel = document.getElementById('marineMarkTypeSel');
-        const markType = markSel ? markSel.value : 'BKB';
-        addVirtualBkb(cassini.e, cassini.n, null, markType);
-        setStatus(`📍 Placed <b>${virtualBkbs[virtualBkbs.length - 1].id}</b> (${cassini.e.toFixed(3)}, ${cassini.n.toFixed(3)}) → tied to <b>${virtualBkbs[virtualBkbs.length - 1].nearestId}</b> (${virtualBkbs[virtualBkbs.length - 1].distM.toFixed(3)} m)`);
+        const selType = document.getElementById('marineManualMarkType')?.value || 'TT';
+        addVirtualBkb(cassini.e, cassini.n, null, selType);
+        const added = virtualBkbs[virtualBkbs.length - 1];
+        setStatus(`📍 Placed <b>${added.id}</b> (${selType}) → tied to <b>${added.nearestId}</b> (${added.distM.toFixed(3)} m)`);
       };
       mapInst.on('click', mapClickHandler);
     } else {
       mapInst.getContainer().style.cursor = '';
       if (btn) {
-        btn.textContent = '📍 Click Map to Place Marine BKB';
+        btn.textContent = '📍 Manual Map Click';
         btn.style.background = '';
       }
       if (mapClickHandler) {
@@ -302,7 +656,7 @@ window.MarineRtkBkb = (function () {
     }
   }
 
-  // --- 4. Render RTK Track, GCPs, Virtual BKBs & Auto-Tie Vectors on Leaflet ---
+  // --- 5. Render 2m RTK Track, Multi-Lot SKL Polygons & Auto-Tie Vectors ---
   function renderLayer(fitBounds = true) {
     const mapInst = window.map || window.cadMap;
     if (!mapInst || typeof L === 'undefined') return;
@@ -314,7 +668,7 @@ window.MarineRtkBkb = (function () {
 
     const boundsLatLngs = [];
 
-    // Draw RTK track polyline
+    // 5A. Draw 2m RTK Traverse Polyline
     const trackLatLngs = rtkPoints
       .filter(p => p.role === 'TRACK')
       .map(p => {
@@ -328,17 +682,16 @@ window.MarineRtkBkb = (function () {
         color: '#00f2ff',
         weight: 2.5,
         opacity: 0.85
-      }).bindPopup('<b>RTK Boat/Shore Traverse</b><br>2-min interval track').addTo(layerGroup);
+      }).bindPopup('<b>RTK Boat/Shore Traverse</b><br>2-meter logged track').addTo(layerGroup);
     }
 
-    // Draw individual RTK track vertices (small clickable nodes)
     rtkPoints.filter(p => p.role === 'TRACK').forEach(pt => {
       const ll = toLatLng(pt.e, pt.n);
       L.circleMarker(ll, {
-        radius: 2.5,
+        radius: 2.2,
         color: '#0284c7',
         fillColor: '#38bdf8',
-        fillOpacity: 0.9,
+        fillOpacity: 0.85,
         weight: 1
       }).bindPopup(`<b>RTK Stn: ${pt.id}</b><br>E: ${pt.e.toFixed(3)}<br>N: ${pt.n.toFixed(3)}`).addTo(layerGroup);
     });
@@ -369,53 +722,78 @@ window.MarineRtkBkb = (function () {
       }).bindPopup(`<b>GCP: ${g.id}</b> (${g.count} obs)<br>Mean E: ${g.e.toFixed(3)}<br>Mean N: ${g.n.toFixed(3)}`).addTo(layerGroup);
     });
 
-    // Draw Virtual Marine BKBs + Auto-Tie Dashed Vectors (Code 12)
+    // 5B. Draw SKL Precomp Polygons (.SKB / .PUB)
+    const lotPalette = ['#e879f9', '#34d399', '#60a5fa', '#fb7185', '#a78bfa'];
+    sklLots.forEach((lot, idx) => {
+      const col = lotPalette[idx % lotPalette.length];
+      const polyLL = lot.vertices.map(v => {
+        const ll = toLatLng(v.e, v.n);
+        boundsLatLngs.push(ll);
+        return ll;
+      });
+      if (polyLL.length >= 3) {
+        L.polygon(polyLL, {
+          color: col,
+          weight: 2.2,
+          dashArray: '7, 5',
+          fillColor: col,
+          fillOpacity: 0.10
+        }).bindPopup(
+          `<b>SKL Lot ${lot.lotNo}</b><br>UPI: ${lot.upi}<br>SKL Area: ${lot.areaM2.toFixed(3)} m²`
+        ).addTo(layerGroup);
+      }
+    });
+
+    // 5C. Draw Classified Corners (TT vs BKB) + Auto-Tie Vectors
     const bkbLatLngs = [];
     virtualBkbs.forEach((bkb, idx) => {
       const bkbLL = toLatLng(bkb.e, bkb.n);
       bkbLatLngs.push(bkbLL);
       boundsLatLngs.push(bkbLL);
 
-      // Tie line from nearest RTK station -> BKB
+      const isTT = bkb.markType === 'TT';
+      const codeLabel = isTT ? 'Code 24 (Tiada Tanda)' : 'Code 12 (BKB Physical)';
+
       if (bkb.nearestId !== 'NONE') {
         const tieLL = toLatLng(bkb.nearestE, bkb.nearestN);
         L.polyline([tieLL, bkbLL], {
-          color: '#fbbf24',
-          weight: 2,
-          dashArray: '6, 6'
+          color: isTT ? '#fbbf24' : '#4ade80',
+          weight: 1.8,
+          dashArray: isTT ? '5, 5' : '2, 4'
         }).bindPopup(
-          `<b>Code 12 Auto-Tie</b><br>${bkb.nearestId} → ${bkb.id}<br>Bearing: ${bkb.bearingDms}<br>Dist: ${bkb.distM.toFixed(3)} m`
+          `<b>${codeLabel} Auto-Tie</b><br>${bkb.nearestId} → ${bkb.id}<br>Bearing: ${bkb.bearingDms}<br>Dist: ${bkb.distM.toFixed(3)} m`
         ).addTo(layerGroup);
 
-        // Highlight matched RTK node
         L.circleMarker(tieLL, {
-          radius: 5.5,
-          color: '#fbbf24',
+          radius: 4.5,
+          color: isTT ? '#fbbf24' : '#4ade80',
           fillColor: '#0f172a',
           fillOpacity: 1,
           weight: 2
         }).addTo(layerGroup);
       }
 
-      // Draggable Marine BKB marker
-      const marker = L.marker(bkbLL, { draggable: true }).addTo(layerGroup);
-      marker.bindPopup(
-        `<b>${bkb.id} (${bkb.markType})</b><br>E: ${bkb.e.toFixed(3)}, N: ${bkb.n.toFixed(3)}<br>` +
-        `Nearest RTK: <b>${bkb.nearestId}</b><br>Tie: ${bkb.bearingDms} | ${bkb.distM.toFixed(3)} m`
+      const cornerMarker = L.circleMarker(bkbLL, {
+        radius: 6,
+        color: '#000',
+        fillColor: isTT ? '#f59e0b' : '#ef4444',
+        fillOpacity: 1,
+        weight: 2
+      }).addTo(layerGroup);
+
+      cornerMarker.bindPopup(
+        `<b>${bkb.id} — ${isTT ? 'Tiada Tanda (TT)' : 'Batu Konkrit Baru (BKB)'}</b><br>` +
+        `Lot(s): ${bkb.lotNo || '-'}<br>` +
+        `E: ${bkb.e.toFixed(3)}, N: ${bkb.n.toFixed(3)}<br>` +
+        `Nearest RTK (2m): <b>${bkb.nearestId}</b><br>Tie: ${bkb.bearingDms} | ${bkb.distM.toFixed(3)} m<br>` +
+        `<div style="margin-top:6px;display:flex;gap:4px;">` +
+        `<button type="button" onclick="MarineRtkBkb.setCornerMarkType(${idx}, 'TT')" style="padding:2px 6px;font-size:10px;background:${isTT ? '#f59e0b' : '#1e293b'};color:${isTT ? '#000' : '#fff'};border:1px solid #f59e0b;border-radius:4px;cursor:pointer;">Set TT</button>` +
+        `<button type="button" onclick="MarineRtkBkb.setCornerMarkType(${idx}, 'BKB')" style="padding:2px 6px;font-size:10px;background:${!isTT ? '#22c55e' : '#1e293b'};color:${!isTT ? '#000' : '#fff'};border:1px solid #22c55e;border-radius:4px;cursor:pointer;">Set BKB</button>` +
+        `</div>`
       );
-      marker.on('dragend', function (ev) {
-        const pos = ev.target.getLatLng();
-        const cas = toCassini(pos.lat, pos.lng);
-        virtualBkbs[idx].e = cas.e;
-        virtualBkbs[idx].n = cas.n;
-        recomputeAllTies();
-        renderLayer(false);
-        updateSidebarUI();
-      });
     });
 
-    // Draw Closed Marine Lot Polygon (Code 16)
-    if (bkbLatLngs.length >= 3) {
+    if (!sklLots.length && bkbLatLngs.length >= 3) {
       L.polygon(bkbLatLngs, {
         color: '#ef4444',
         weight: 2.5,
@@ -429,10 +807,10 @@ window.MarineRtkBkb = (function () {
     }
   }
 
-  // --- 5. Export Complete 16-ASCII .ZIP (.FBK, .COR, .COO, .TPS, .LOT, .BDY, SN/*.DAT) ---
+  // --- 6. Export Complete 16-ASCII .ZIP (.FBK, .COR, .COO, .TPS, .LOT, .BDY, SN/*.DAT) ---
   async function build16AsciiZip() {
     if (virtualBkbs.length < 3) {
-      alert('Place at least 3 marine BKB corners on the canvas first.');
+      alert('Load an SKL (.SKB/.PUB) or place at least 3 marine corners first.');
       return null;
     }
     if (typeof JSZip === 'undefined') {
@@ -440,17 +818,15 @@ window.MarineRtkBkb = (function () {
       return null;
     }
 
-    const jobNo = (document.getElementById('marineJobNo')?.value || 'PUBLJ910_2026').trim();
-    const lotNo = (document.getElementById('marineLotNo')?.value || '60001').trim();
-    const negeri = '01', daerah = '01', mukim = '01', seksyen = '000';
-    const upi = `${negeri}${daerah}${mukim}${seksyen}${lotNo.padStart(7, '0')}`;
+    const jobNo = (document.getElementById('marineJobNo')?.value || loadedJobNo || 'PUJ856_2026').trim();
+    const defaultLotNo = (document.getElementById('marineLotNo')?.value || '174619').trim();
+    const defaultUpi = `010203000${defaultLotNo.padStart(7, '0')}`;
 
     const pad = (s, w, right = false) => {
       const str = String(s ?? '');
       return right ? str.padStart(w, ' ') : str.padEnd(w, ' ');
     };
 
-    // Collect only active stations (PRS + used RTK tie stations + Virtual BKBs)
     const activeStations = new Map();
     const prsPt = rtkPoints.find(p => p.role === 'PRS') || rtkPoints[0];
     if (prsPt) {
@@ -467,16 +843,16 @@ window.MarineRtkBkb = (function () {
       });
     });
 
-    // .COR & .COO (Johor Cassini Easting first, Northing second)
+    // .COR & .COO (Northing first, Easting second per JUPEM 16-ASCII spec)
     const corLines = [];
     const cooLines = [];
     activeStations.forEach(st => {
       const fixFlag = st.fix ? '!' : ' ';
-      corLines.push(`${pad(jobNo, 20)}${pad(st.id, 10)}${pad(st.type, 20)}${pad(st.e.toFixed(3), 12)}${pad(st.n.toFixed(3), 12)}4         ${fixFlag}`);
-      cooLines.push(`${pad(jobNo, 20)}${pad(st.id, 10)}${pad(st.type, 20)}${pad(st.e.toFixed(3), 12)}${pad(st.n.toFixed(3), 12)}4         ${fixFlag}`);
+      corLines.push(`${pad(jobNo, 20)}${pad(st.id, 10)}${pad(st.type, 20)}${pad(st.n.toFixed(3), 12)}${pad(st.e.toFixed(3), 12)}4         ${fixFlag}`);
+      cooLines.push(`${pad(jobNo, 20)}${pad(st.id, 10)}${pad(st.type, 20)}${pad(st.n.toFixed(3), 12)}${pad(st.e.toFixed(3), 12)}4         ${fixFlag}`);
     });
 
-    // .FBK (Code 11 datum orientation, Code 12 RTK->BKB ties, Code 16 lot perimeter)
+    // .FBK (Code 11 datum orientation, Code 24 for TT / Code 12 for BKB ties, Code 16 lot perimeter)
     const fbkLines = [];
     const stList = Array.from(activeStations.values());
     if (stList.length >= 2) {
@@ -488,56 +864,101 @@ window.MarineRtkBkb = (function () {
       );
     }
 
-    // Code 12 radiation ties from nearest RTK traverse station -> each marine BKB
+    // Radiation ties from nearest 2m RTK station -> each corner (Code 24 for TT, Code 12 for BKB)
     virtualBkbs.forEach(bkb => {
       if (bkb.nearestId && bkb.nearestId !== 'NONE') {
+        const obsCode = bkb.markType === 'TT' ? '24' : '12';
         fbkLines.push(
           `${pad(jobNo, 20)}${pad(prsPt ? prsPt.id : bkb.nearestId, 10)}${pad('CRM', 20)}${pad(bkb.nearestId, 10)}${pad('Pkt', 20)}` +
           `${pad(bkb.id, 10)}${pad(bkb.markType, 20)}0.0000  0.0000  ${pad(bkb.bearingDms, 8)}${pad(bkb.bearingDms, 8)}${pad(bkb.bearingDms, 8)}` +
-          `90.0000 270.0000${pad(bkb.distM.toFixed(3), 10)}${pad(bkb.distM.toFixed(3), 10)}${pad(bkb.distM.toFixed(3), 10)}2026120809150012`
+          `90.0000 270.0000${pad(bkb.distM.toFixed(3), 10)}${pad(bkb.distM.toFixed(3), 10)}${pad(bkb.distM.toFixed(3), 10)}20261208091500${obsCode}`
         );
       }
     });
 
-    // Code 16 lot perimeter legs + .BDY
     const bdyLines = [];
-    const lotLoopIds = [];
-    for (let i = 0; i < virtualBkbs.length; i++) {
-      const a = virtualBkbs[i];
-      const b = virtualBkbs[(i + 1) % virtualBkbs.length];
-      const inv = inverseGrid(a.e, a.n, b.e, b.n);
-      lotLoopIds.push(a.id);
+    const tpsLines = [];
+    const lotLines = [];
+    let totalAreaM2 = 0;
 
-      fbkLines.push(
-        `${pad(jobNo, 60)}${pad(a.id, 10)}${pad(a.markType, 20)}${pad(b.id, 10)}${pad(b.markType, 20)}` +
-        `0.0000  0.0000  ${pad(inv.dms, 8)}${pad(inv.dms, 8)}${pad(inv.dms, 8)}90.0000 270.0000` +
-        `${pad(inv.dist.toFixed(3), 10)}${pad(inv.dist.toFixed(3), 10)}${pad(inv.dist.toFixed(3), 10)}2026120809300016`
-      );
+    if (sklLots.length > 0) {
+      // Preserve exact per-lot perimeter loops from SKL, mapping each vertex to its classified TT/BKB station ID
+      sklLots.forEach(lot => {
+        const lotCorners = lot.vertices.map(v => {
+          return virtualBkbs.find(b => Math.hypot(b.e - v.e, b.n - v.n) < 0.005) || {
+            id: 'UNK', markType: 'TT', e: v.e, n: v.n
+          };
+        });
+        if (lotCorners.length < 3) return;
 
-      bdyLines.push(
-        `${pad(upi, 16)}${pad(a.markType, 13)}${pad(a.id, 10)}${pad(a.e.toFixed(3), 12)}${pad(a.n.toFixed(3), 12)}` +
-        `P${pad(inv.dms, 10)}${pad(inv.dist.toFixed(3), 10)}M  ${pad(b.markType, 13)}${pad(b.id, 10)}${pad(b.e.toFixed(3), 12)}${pad(b.n.toFixed(3), 12)}P11 0             0`
-      );
+        const upi = lot.upi || defaultUpi;
+        const negeri = upi.slice(0, 2) || '01';
+        const daerah = upi.slice(2, 4) || '02';
+        const mukim = upi.slice(4, 6) || '03';
+        const seksyen = upi.slice(6, 9) || '000';
+        const lotLoopIds = [];
+
+        for (let i = 0; i < lotCorners.length; i++) {
+          const a = lotCorners[i];
+          const b = lotCorners[(i + 1) % lotCorners.length];
+          const inv = inverseGrid(a.e, a.n, b.e, b.n);
+          lotLoopIds.push(a.id);
+
+          fbkLines.push(
+            `${pad(jobNo, 60)}${pad(a.id, 10)}${pad(a.markType, 20)}${pad(b.id, 10)}${pad(b.markType, 20)}` +
+            `0.0000  0.0000  ${pad(inv.dms, 8)}${pad(inv.dms, 8)}${pad(inv.dms, 8)}90.0000 270.0000` +
+            `${pad(inv.dist.toFixed(3), 10)}${pad(inv.dist.toFixed(3), 10)}${pad(inv.dist.toFixed(3), 10)}2026120809300016`
+          );
+
+          bdyLines.push(
+            `${pad(upi, 16)}${pad(a.markType, 13)}${pad(a.id, 10)}${pad(a.n.toFixed(3), 12)}${pad(a.e.toFixed(3), 12)}` +
+            `P${pad(inv.dms, 10)}${pad(inv.dist.toFixed(3), 10)}M  ${pad(b.markType, 13)}${pad(b.id, 10)}${pad(b.n.toFixed(3), 12)}${pad(b.e.toFixed(3), 12)}P11 0             0`
+          );
+        }
+        lotLoopIds.push(lotCorners[0].id);
+
+        const areaM2 = lot.areaM2 || computeShoelaceArea(lotCorners);
+        totalAreaM2 += areaM2;
+        const cx = lotCorners.reduce((s, p) => s + p.e, 0) / lotCorners.length;
+        const cy = lotCorners.reduce((s, p) => s + p.n, 0) / lotCorners.length;
+
+        tpsLines.push(`L,${lot.lotNo},${negeri},${daerah},${mukim},${seksyen},${areaM2.toFixed(3)}`, lotLoopIds.join(','), 'END');
+        lotLines.push(`${pad(upi, 16)}${pad(cy.toFixed(3), 12)}${pad(cx.toFixed(3), 12)}${pad(areaM2.toFixed(3), 16)}M`);
+      });
+    } else {
+      // Single manually-placed lot loop
+      const lotLoopIds = [];
+      for (let i = 0; i < virtualBkbs.length; i++) {
+        const a = virtualBkbs[i];
+        const b = virtualBkbs[(i + 1) % virtualBkbs.length];
+        const inv = inverseGrid(a.e, a.n, b.e, b.n);
+        lotLoopIds.push(a.id);
+
+        fbkLines.push(
+          `${pad(jobNo, 60)}${pad(a.id, 10)}${pad(a.markType, 20)}${pad(b.id, 10)}${pad(b.markType, 20)}` +
+          `0.0000  0.0000  ${pad(inv.dms, 8)}${pad(inv.dms, 8)}${pad(inv.dms, 8)}90.0000 270.0000` +
+          `${pad(inv.dist.toFixed(3), 10)}${pad(inv.dist.toFixed(3), 10)}${pad(inv.dist.toFixed(3), 10)}2026120809300016`
+        );
+
+        bdyLines.push(
+          `${pad(defaultUpi, 16)}${pad(a.markType, 13)}${pad(a.id, 10)}${pad(a.n.toFixed(3), 12)}${pad(a.e.toFixed(3), 12)}` +
+          `P${pad(inv.dms, 10)}${pad(inv.dist.toFixed(3), 10)}M  ${pad(b.markType, 13)}${pad(b.id, 10)}${pad(b.n.toFixed(3), 12)}${pad(b.e.toFixed(3), 12)}P11 0             0`
+        );
+      }
+      lotLoopIds.push(virtualBkbs[0].id);
+      totalAreaM2 = computeShoelaceArea(virtualBkbs);
+      const cx = virtualBkbs.reduce((s, p) => s + p.e, 0) / virtualBkbs.length;
+      const cy = virtualBkbs.reduce((s, p) => s + p.n, 0) / virtualBkbs.length;
+      tpsLines.push(`L,${defaultLotNo},01,02,03,000,${totalAreaM2.toFixed(3)}`, lotLoopIds.join(','), 'END');
+      lotLines.push(`${pad(defaultUpi, 16)}${pad(cy.toFixed(3), 12)}${pad(cx.toFixed(3), 12)}${pad(totalAreaM2.toFixed(3), 16)}M`);
     }
-    lotLoopIds.push(virtualBkbs[0].id);
 
-    const areaM2 = computeShoelaceArea(virtualBkbs);
-    const cx = virtualBkbs.reduce((s, p) => s + p.e, 0) / virtualBkbs.length;
-    const cy = virtualBkbs.reduce((s, p) => s + p.n, 0) / virtualBkbs.length;
-
-    // .TPS & .LOT
-    const tpsLines = [
-      `L,${lotNo},${negeri},${daerah},${mukim},${seksyen},${areaM2.toFixed(3)}`,
-      lotLoopIds.join(','),
-      'END'
-    ];
     if (prsPt) {
       tpsLines.push(`K,${prsPt.id},P`, `${prsPt.e.toFixed(3)},${prsPt.n.toFixed(3)},CRM,,,M`, 'END');
     }
-    const lotLines = [`${pad(upi, 16)}${pad(cx.toFixed(3), 12)}${pad(cy.toFixed(3), 12)}${pad(areaM2.toFixed(3), 16)}M`];
 
     // Star*Net .DAT (Northing Easting order per JUPEM Star*Net convention)
-    const datLines = [`# Generated by JUPEM Johor Workbench — Marine RTK + Precomp BKB Auto-Tie`];
+    const datLines = [`# Generated by JUPEM Johor Workbench — Marine RTK (2m) + SKL Auto-Tie`];
     activeStations.forEach(st => {
       const fixTokens = st.fix ? '! !' : '';
       datLines.push(`C ${pad(st.id, 14)} ${st.n.toFixed(3)} ${st.e.toFixed(3)} ${fixTokens} #${st.type}`);
@@ -545,7 +966,7 @@ window.MarineRtkBkb = (function () {
     virtualBkbs.forEach(bkb => {
       if (bkb.nearestId && bkb.nearestId !== 'NONE') {
         const bgDash = bkb.bearingDms.replace('.', '-').replace(/(\d{2})(\d{2})$/, '$1-$2');
-        datLines.push(`B ${bkb.nearestId}-${bkb.id} ${bgDash} 10`);
+        datLines.push(`B ${bkb.nearestId}-${bkb.id} ${bgDash} 10 #${bkb.markType}`);
         datLines.push(`D ${bkb.nearestId}-${bkb.id} ${bkb.distM.toFixed(3)} 0.010`);
       }
     });
@@ -561,7 +982,7 @@ window.MarineRtkBkb = (function () {
     zip.file(`SN/${base}.DAT`, datLines.join('\r\n') + '\r\n');
 
     const blob = await zip.generateAsync({ type: 'blob' });
-    return { blob, fileName: `${base}_MARINE_16ASCII.zip`, areaM2 };
+    return { blob, fileName: `${base}_MARINE_16ASCII.zip`, areaM2: totalAreaM2 };
   }
 
   async function download16AsciiZip() {
@@ -573,7 +994,7 @@ window.MarineRtkBkb = (function () {
     a.download = res.fileName;
     a.click();
     URL.revokeObjectURL(url);
-    setStatus(`📦 Exported <b>${res.fileName}</b> (Lot Area: ${res.areaM2.toFixed(2)} m²).`);
+    setStatus(`📦 Exported <b>${res.fileName}</b> (Total Area: ${res.areaM2.toFixed(2)} m²).`);
   }
 
   function setStatus(html) {
@@ -587,30 +1008,45 @@ window.MarineRtkBkb = (function () {
     if (!listEl) return;
 
     if (!virtualBkbs.length) {
-      listEl.innerHTML = `<div style="color:#94a3b8;font-size:11px;padding:8px;text-align:center;">No marine BKBs placed yet. Click "Click Map to Place Marine BKB" above.</div>`;
+      listEl.innerHTML = `<div style="color:#94a3b8;font-size:11px;padding:8px;text-align:center;">Upload <b>RTK CSV (2m)</b> &amp; <b>SKL.zip (.SKB) / PRECOMPASCII.zip (.PUB)</b> above to auto-classify corners &amp; ties.</div>`;
     } else {
-      listEl.innerHTML = virtualBkbs.map((b, idx) => `
+      listEl.innerHTML = virtualBkbs.map((b, idx) => {
+        const isTT = b.markType === 'TT';
+        const badgeColor = isTT ? '#f59e0b' : '#22c55e';
+        const badgeText = isTT ? 'TT (Code 24)' : 'BKB (Physical)';
+        return `
         <div style="background:#151924;border:1px solid #2a3142;border-radius:6px;padding:7px 9px;margin-bottom:6px;font-size:11px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="color:#f87171;">${idx + 1}. ${b.id} (${b.markType})</strong>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong style="color:${badgeColor};">${idx + 1}. ${b.id}</strong>
+              <select onchange="MarineRtkBkb.setCornerMarkType(${idx}, this.value)" style="font-size:10px;padding:1px 4px;border-radius:4px;border:1px solid ${badgeColor};background:#0d111b;color:${badgeColor};font-weight:700;cursor:pointer;">
+                <option value="TT" ${isTT ? 'selected' : ''}>TT (Tiada Tanda)</option>
+                <option value="BKB" ${!isTT ? 'selected' : ''}>BKB (Physical)</option>
+              </select>
+            </div>
             <div>
               <button type="button" onclick="MarineRtkBkb.moveBkb(${idx}, -1)" style="padding:1px 5px;">↑</button>
               <button type="button" onclick="MarineRtkBkb.moveBkb(${idx}, 1)" style="padding:1px 5px;">↓</button>
               <button type="button" onclick="MarineRtkBkb.removeBkb(${idx})" style="padding:1px 5px;color:#f87171;">✕</button>
             </div>
           </div>
-          <div style="color:#cbd5e1;margin-top:3px;">Cassini: <b>${b.e.toFixed(3)}</b>, <b>${b.n.toFixed(3)}</b></div>
-          <div style="color:#fbbf24;margin-top:2px;">↳ Auto-Tie: <b>${b.nearestId}</b> | Bg ${b.bearingDms} | ${b.distM.toFixed(3)} m</div>
-        </div>
-      `).join('');
+          <div style="color:#cbd5e1;margin-top:3px;">Cassini: <b>${b.e.toFixed(3)}</b>, <b>${b.n.toFixed(3)}</b> ${b.lotNo ? `<span style="color:#94a3b8;">(Lot ${b.lotNo})</span>` : ''}</div>
+          <div style="color:#38bdf8;margin-top:2px;">↳ Nearest 2m RTK: <b>${b.nearestId}</b> | Bg ${b.bearingDms} | ${b.distM.toFixed(3)} m</div>
+        </div>`;
+      }).join('');
     }
 
     if (areaEl) {
-      if (virtualBkbs.length >= 3) {
+      if (sklLots.length > 0) {
+        const totArea = sklLots.reduce((s, l) => s + l.areaM2, 0);
+        const ttCount = virtualBkbs.filter(b => b.markType === 'TT').length;
+        const bkbCount = virtualBkbs.filter(b => b.markType === 'BKB').length;
+        areaEl.innerHTML = `SKL Lots: <b>${sklLots.length}</b> | Area: <b>${totArea.toFixed(2)} m²</b> | <b>${ttCount} TT</b>, <b>${bkbCount} BKB</b>`;
+      } else if (virtualBkbs.length >= 3) {
         const area = computeShoelaceArea(virtualBkbs);
         areaEl.innerHTML = `Marine Lot Area: <b>${area.toFixed(2)} m²</b> (${(area / 10000).toFixed(4)} ha)`;
       } else {
-        areaEl.innerHTML = `Marine Lot Area: Need ≥ 3 BKBs (${virtualBkbs.length}/3)`;
+        areaEl.innerHTML = `Awaiting SKL (.SKB/.PUB) or ≥ 3 corners (${virtualBkbs.length}/3)`;
       }
     }
   }
@@ -618,6 +1054,13 @@ window.MarineRtkBkb = (function () {
   return {
     parseRtkCsv,
     handleCsvUpload,
+    handlePrecompUpload,
+    parseJabatanSklContent,
+    parsePubPulContent,
+    recomputeAllTies,
+    setCornerMarkType,
+    setAllCornersMarkType,
+    toggleCornerMarkType,
     addVirtualBkb,
     removeBkb,
     moveBkb,
@@ -626,6 +1069,6 @@ window.MarineRtkBkb = (function () {
     renderLayer,
     build16AsciiZip,
     download16AsciiZip,
-    getState: () => ({ rtkPoints, gcpSummary, virtualBkbs })
+    getState: () => ({ rtkPoints, gcpSummary, sklLots, virtualBkbs })
   };
 })();
