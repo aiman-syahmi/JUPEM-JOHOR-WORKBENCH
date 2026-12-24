@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>xeokit Minimal · 3D PAB Inspector</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0e14;
+      color: #e6ebf5;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #xeokitCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(18, 23, 35, 0.9);
+      border: 1px solid #273046;
+      font-size: 13px;
+    }
+    .hud input[type="file"] {
+      max-width: 220px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <strong>3D PAB (xeokit)</strong>
+    <input id="xktInput" type="file" accept=".xkt" />
+    <span id="status">Idle</span>
+  </div>
+  <canvas id="xeokitCanvas"></canvas>
+
+  <script type="module">
+    import { Viewer, XKTLoaderPlugin } from 'https://cdn.jsdelivr.net/npm/@xeokit/xeokit-sdk@2.6.8/dist/xeokit-sdk.es.min.js';
+
+    const statusEl = document.getElementById('status');
+    const viewer = new Viewer({
+      canvasId: 'xeokitCanvas',
+      transparent: false
+    });
+
+    viewer.camera.eye = [25, 20, 25];
+    viewer.camera.look = [0, 5, 0];
+    viewer.camera.up = [0, 1, 0];
+
+    const xktLoader = new XKTLoaderPlugin(viewer);
+    let currentModel = null;
+    let disposed = false;
+
+    function loadXktFromUrl(url, id = 'model') {
+      if (disposed) return;
+      if (currentModel) {
+        currentModel.destroy();
+        currentModel = null;
+      }
+      statusEl.textContent = 'Loading .XKT…';
+      currentModel = xktLoader.load({
+        id,
+        src: url,
+        edges: true
+      });
+      currentModel.on('loaded', () => {
+        statusEl.textContent = `Loaded: ${id}`;
+        viewer.cameraFlight.flyTo(currentModel);
+      });
+    }
+
+    document.getElementById('xktInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      loadXktFromUrl(url, file.name);
+      currentModel?.on('loaded', () => URL.revokeObjectURL(url));
+    });
+
+    function disposeViewer() {
+      if (disposed) return;
+      disposed = true;
+      try {
+        if (currentModel) currentModel.destroy();
+        viewer.destroy();
+      } catch (_) {}
+    }
+
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'STRATA3D_DISPOSE') disposeViewer();
+      if (msg.type === 'STRATA3D_HANDOFF' && msg.payload?.modelMeta?.xktUrl) {
+        loadXktFromUrl(msg.payload.modelMeta.xktUrl, msg.payload.modelMeta.fileName || 'handoff');
+      }
+    });
+
+    window.addEventListener('pagehide', disposeViewer);
+
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'STRATA3D_READY' }, '*');
+    }
+  </script>
+</body>
+</html>

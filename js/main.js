@@ -52,6 +52,7 @@ function selectWorkspaceDataMode(mode) {
   var btnUp = document.getElementById('tabUploadBtn');
   var btnLogs = document.getElementById('tabLogsBtn');
   var btnCogo = document.getElementById('tabCogoBtn');
+  var btnStrata3d = document.getElementById('tabStrata3dBtn');
 
   var asciiCard = document.getElementById('asciiUploadCardWrap');
   var datCard = document.getElementById('datBlockCardWrap');
@@ -59,6 +60,7 @@ function selectWorkspaceDataMode(mode) {
   if (gateway) gateway.style.display = 'none';
   if (modeBar) modeBar.style.display = 'flex';
   if (tabBar) tabBar.style.display = 'flex';
+  if (btnStrata3d) btnStrata3d.style.display = 'block';
 
   if (mode === 'crm') {
     if (modeLabel) { modeLabel.textContent = '🛰️ Mode: CRM → 16-ASCII'; modeLabel.style.color = '#d8b4fe'; }
@@ -92,9 +94,12 @@ function resetWorkspaceDataMode() {
   var gateway = document.getElementById('dataModeGateway');
   var modeBar = document.getElementById('activeDataModeBar');
   var tabBar = document.querySelector('.tab-bar');
+  var mapViewport = document.getElementById('mapViewport');
 
   document.querySelectorAll('.tab-content').forEach(el => { el.style.display = 'none'; });
+  if (mapViewport) mapViewport.style.display = '';
   if (window.CrmConverter) window.CrmConverter.clearLayer();
+  if (window.Strata3dBridge) window.Strata3dBridge.unmount();
 
   if (tabBar) tabBar.style.display = 'none';
   if (modeBar) modeBar.style.display = 'none';
@@ -149,10 +154,11 @@ window.addEventListener('click', function(e) {
 
 function switchTab(tab) {
   const tabs = [
-    { id: 'crm_conv', el: 'tab-crm_conv', btn: 'tabCrmConvBtn' },
-    { id: 'upload',   el: 'tab-upload',   btn: 'tabUploadBtn' },
-    { id: 'logs',     el: 'tab-logs',     btn: 'tabLogsBtn' },
-    { id: 'cogo',     el: 'tab-cogo',     btn: 'tabCogoBtn' }
+    { id: 'crm_conv',  el: 'tab-crm_conv',  btn: 'tabCrmConvBtn' },
+    { id: 'upload',    el: 'tab-upload',    btn: 'tabUploadBtn' },
+    { id: 'logs',      el: 'tab-logs',      btn: 'tabLogsBtn' },
+    { id: 'cogo',      el: 'tab-cogo',      btn: 'tabCogoBtn' },
+    { id: 'strata_3d', el: 'tab-strata_3d', btn: 'tabStrata3dBtn' }
   ];
 
   tabs.forEach(t => {
@@ -166,6 +172,28 @@ function switchTab(tab) {
     window.CrmConverter.renderOnCadMap(true);
   } else if (window.CrmConverter) {
     window.CrmConverter.clearLayer();
+  }
+
+  var mapViewport = document.getElementById('mapViewport');
+  if (tab === 'strata_3d') {
+    if (mapViewport) mapViewport.style.display = 'none';
+    if (typeof toggleLeftSidebar === 'function') toggleLeftSidebar(false);
+    if (typeof toggleRightSidebar === 'function') toggleRightSidebar(false);
+    if (window.Strata3dBridge) {
+      window.Strata3dBridge.mount({
+        containerId: 'strata3dMountRoot',
+        viewerUrl: './strata_3d/xeokit_minimal.html',
+        handoffPatch: getStrata3dHandoffPatch()
+      });
+    }
+  } else {
+    if (mapViewport) mapViewport.style.display = '';
+    if (window.Strata3dBridge) {
+      window.Strata3dBridge.unmount();
+    }
+    if (typeof map !== 'undefined' && map) {
+      setTimeout(function () { map.invalidateSize(true); }, 120);
+    }
   }
 
   if (tab === 'logs') {
@@ -215,13 +243,12 @@ function setupResizableSidebar() {
   });
 
   window.addEventListener('mouseup', function() {
-    if (isResizing) {
-      isResizing = false;
-      resizer.classList.remove('resizing');
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      if (typeof map !== 'undefined' && map) map.invalidateSize();
-    }
+    if (!isResizing) return;
+    isResizing = false;
+    resizer.classList.remove('resizing');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    if (typeof map !== 'undefined' && map) map.invalidateSize();
   });
 }
 
@@ -363,4 +390,29 @@ function toggleLegendCollapse() {
 function toggleLegendVisibility(show) {
   var legend = document.getElementById('mapLegend');
   if (legend) legend.style.display = show ? 'block' : 'none';
+}
+
+function getStrata3dHandoffPatch(extra) {
+  var jobNoEl = document.getElementById('crmConvJobNo') || document.getElementById('marineJobNo') || document.getElementById('printJobNoInput');
+  var lotNoEl = document.getElementById('crmConvLotNo') || document.getElementById('marineLotNo') || document.getElementById('printLotNoInput');
+  var selectedId = (typeof inspectedStationId !== 'undefined' && inspectedStationId) ? String(inspectedStationId) : null;
+
+  return Object.assign({
+    mode: 'local_dimensions',
+    job: {
+      upi: jobNoEl ? jobNoEl.value.trim() : '',
+      lotLabel: lotNoEl ? lotNoEl.value.trim() : '',
+      paRef: ''
+    },
+    viewerState: {
+      selectedParcelId: selectedId
+    }
+  }, extra || {});
+}
+
+function openStrata3dForJob(extraPatch) {
+  if (window.Strata3dBridge) {
+    window.Strata3dBridge.saveDraft(getStrata3dHandoffPatch(extraPatch));
+  }
+  switchTab('strata_3d');
 }

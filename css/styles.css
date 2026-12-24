@@ -398,15 +398,28 @@ html, body {
 
 .panel-footer-watermark { font-size: 10px; background: var(--bg-header); }
 
+/* Center-Stage 3D PAB Inspector Mount */
+.strata3d-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1040;
+  background: #0b0e14;
+  padding: 0;
+  overflow: hidden;
+}
+
+.strata3d-mount-root {
+  width: 100%;
+  height: 100%;
+}
+
 /* Custom Slim Scrollbars */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: #0d1019; }
 ::-webkit-scrollbar-thumb { background: #2c354d; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #475569; }
 
-/* ==========================================================================
-   SMALL SCREEN / TABLET PORTRAIT AUTO-COLLAPSE (< 992px)
-   ========================================================================== */
+/* Small Screen / Tablet Portrait Auto-Collapse (< 992px) */
 @media (max-width: 991.98px) {
   .bootleaf-navbar .navbar-brand {
     font-size: 12px;
